@@ -214,7 +214,7 @@ class AppTest {
         until("line") { "On now: Halfway, level 3" in a.texts() }
 
         val t = Robolectric.buildService(OffTile::class.java).create().get()
-        t.onClick(); until("back") { f.mode == 0 && t.qsTile.state == Tile.STATE_INACTIVE }
+        t.onClick(); until("back") { f.mode == 0 && t.qsTile.state == Tile.STATE_INACTIVE && Hub.ui.buds?.noise == Noise.ANC && Hub.ui.pending == null }
         t.onClick(); until("halfway again") { f.mode == 3 && t.qsTile.state == Tile.STATE_ACTIVE }
         assertEquals("Halfway ANC", t.qsTile.label.toString())
         a.tap("Remove the halfway mode from my buds"); until("removed") { Hub.ui.buds?.ourHalf == null }
