@@ -6,7 +6,7 @@ vol() { a shell dumpsys audio | tr -d '\r' | sed -n '/^- STREAM_MUSIC/,/^- STREA
 svc() { a shell dumpsys activity services $pkg | grep -c "SleepService.*"; }
 no() { echo "PROBLEM: $1"; bad=1; }
 adb root; sleep 4; adb wait-for-device
-a shell am force-stop $pkg; a shell pm grant $pkg android.permission.BLUETOOTH_CONNECT; a shell pm grant $pkg android.permission.POST_NOTIFICATIONS
+a shell pm enable $pkg/.DoReceiver; a shell am force-stop $pkg; a shell pm grant $pkg android.permission.BLUETOOTH_CONNECT; a shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 own=$(a shell stat -c %u:%g /data/data/$pkg | tr -d '\r')
 a shell "mkdir -p /data/data/$pkg/shared_prefs; echo '<map><string name=\"sound\">rain</string><int name=\"soundVolume\" value=\"40\" /></map>' > /data/data/$pkg/shared_prefs/offbeat.xml; chown -R $own /data/data/$pkg/shared_prefs; restorecon -R /data/data/$pkg"
 a logcat -c
@@ -30,7 +30,7 @@ a shell input keyevent HOME; sleep 12
 a shell cmd statusbar add-tile $pkg/$pkg.SleepTile; sleep 3; a shell cmd statusbar expand-settings; sleep 3; a shell cmd statusbar click-tile $pkg/$pkg.SleepTile; sleep 5
 a shell dumpsys activity services $pkg | grep -q "ServiceRecord.*SleepService" && echo "tile started sleep" || no "tile did nothing"
 a shell cmd statusbar collapse
-a shell pm enable $pkg/.DoReceiver >/dev/null; a shell am broadcast -a app.offbeat.DO -n $pkg/.DoReceiver --es do stop; sleep 4
+a shell am broadcast -a app.offbeat.DO -n $pkg/.DoReceiver --es do stop; sleep 4
 a shell dumpsys activity services $pkg | grep -q "ServiceRecord.*SleepService" && no "broadcast did not stop it" || echo "broadcast stopped it"
 a shell am broadcast -a app.offbeat.DO -n $pkg/.DoReceiver --es do ambient; sleep 6
 a logcat -d -b main,crash,system | grep -E "AndroidRuntime|FATAL|Offbeat *:|ForegroundService.*offbeat|$pkg.*(died|crash|ANR)" | grep -v "VM exiting" | cut -c1-230 | head -40
