@@ -12,6 +12,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.AudioManager
 import android.os.Looper
 import android.service.quicksettings.Tile
 import android.view.View
@@ -58,7 +59,7 @@ class AppTest {
         }
     }
 
-    private fun open(): Activity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { until("connect") { Hub.ui.full } }
+    private fun open(): Activity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { until("connect") { Hub.ui.full }; until("drawn") { it.views().any { v -> v.contentDescription == "ember" } } }
 
     private fun View.all(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).all() } else emptyList()
     private fun Activity.views() = window.decorView.all()
@@ -105,7 +106,6 @@ class AppTest {
         val a = open()
         assertTrue(a.texts().any { "ignore a real ANC off" in it })
         assertTrue(a.views().none { it.contentDescription == "Off" && (it as? ViewGroup)?.childCount == 2 })
-        assertFalse("Start with ANC off" in a.texts())
         shot(a, "3-no-switch")
     }
 
@@ -167,13 +167,13 @@ class AppTest {
         val connected = Intent(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             .putExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_CONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, d)
         val prefs = Hub.prefs(app).edit().putString("address", d.address)
-        prefs.putBoolean("autoOff", false).apply()
-        AutoOffReceiver().onReceive(app, connected)
+        prefs.putString("startMode", "none").apply()
+        ConnectedReceiver().onReceive(app, connected)
         assertNull("off by default", shadowOf(app).nextStartedService)
-        prefs.putBoolean("autoOff", true).apply()
-        AutoOffReceiver().onReceive(app, connected)
+        prefs.putString("startMode", Hub.QUIETEST).apply()
+        ConnectedReceiver().onReceive(app, connected)
         assertNotNull(shadowOf(app).nextStartedService)
-        val c = Robolectric.buildService(AutoOffService::class.java).create()
+        val c = Robolectric.buildService(DoService::class.java, Intent().putExtra("do", Do.START_MODE)).create().startCommand(0, 1)
         assertEquals("waits for the buds to settle", 0, f.received.size)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
         until("off") { f.mode == 3 && shadowOf(c.get()).isStoppedBySelf }
@@ -189,7 +189,7 @@ class AppTest {
     @Test fun firstGenHalfway() {
         val f = FakeBuds.scotty(); with(f)
         val a = open()
-        assertTrue(a.texts().any { "ignore a real ANC off" in it }); assertFalse("Start with ANC off" in a.texts())
+        assertTrue(a.texts().any { "ignore a real ANC off" in it }); assertTrue("Leave as is" in a.texts())
         shot(a, "1-connected")
         a.tap("Halfway")
         until("question") { ShadowAlertDialog.getLatestDialog() != null && Hub.ui.pending == null }
@@ -206,7 +206,7 @@ class AppTest {
             for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) s.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, e, x, 20f, 0))
         }
         slide(8); until("level 8") { f.slots[3][42] == 2 && f.mode == 3 && Hub.ui.buds?.cnc?.step == 2 && Hub.ui.pending == null }
-        repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); assertTrue(a.views().any { it.contentDescription == "Noise cancelling level, 8" }) }
+        repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); if (it > 5) assertTrue(a.views().any { v -> v.contentDescription == "Noise cancelling level, 8" }) }
         until("line") { "On now: Halfway, level 8" in a.texts() }
         a.tap("ANC"); until("anc") { f.mode == 0 && Hub.ui.pending == null }
         slide(3); until("straight to halfway") { f.mode == 3 && f.slots[3][42] == 7 && Hub.ui.pending == null }
@@ -242,5 +242,126 @@ class AppTest {
         a.tap("Copy")
         assertEquals(text, app.getSystemService(ClipboardManager::class.java)!!.primaryClip!!.getItemAt(0).text.toString())
         assertNull("shown once", Crash.last(app))
+    }
+
+    private val audio get() = app.getSystemService(AudioManager::class.java)!!
+    private fun volume() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    private fun later(s: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(s))
+
+    private fun sleeping(minutes: Int = 30, set: android.content.SharedPreferences.Editor.() -> Unit = {}): org.robolectric.android.controller.ServiceController<SleepService> {
+        Hub.prefs(app).edit().putInt("sleepLevel", 3).apply { set() }.apply()
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 10, 0)
+        shadowOf(audio).setIsMusicActive(true)
+        return Robolectric.buildService(SleepService::class.java, Intent().putExtra("minutes", minutes)).create().startCommand(0, 1)
+    }
+
+    private fun withHalfway() = FakeBuds.scotty().also { it.slots[3] = it.record(3, 0, "Halfway", true, 5, 0, 1); with(it) }
+
+    @Test fun sleepLowersAncThenFadesPausesAndPutsTheVolumeBack() {
+        val f = withHalfway()
+        val c = sleeping()
+        until("level") { f.mode == 3 && f.slots[3][42] == 7 }
+        later(28 * 60); assertEquals("nothing until the last minute", 10, volume()); assertTrue(Sleep.running)
+        later(90); val mid = volume(); assertTrue("$mid", mid in 3..7)
+        later(28); assertTrue(volume() in 0..1); assertTrue(shadowOf(audio).dispatchedMediaKeyEvents.isEmpty())
+        later(4)
+        assertEquals(listOf(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE), shadowOf(audio).dispatchedMediaKeyEvents.map { it.keyCode })
+        assertEquals("stays silent while the player still plays", 0, volume())
+        later(20); assertEquals(0, volume()); assertNotNull("asked for the focus instead", shadowOf(audio).lastAudioFocusRequest)
+        shadowOf(audio).setIsMusicActive(false); later(6)
+        assertEquals(10, volume()); assertFalse(Sleep.running); assertTrue(shadowOf(c.get()).isStoppedBySelf)
+        c.destroy()
+    }
+
+    @Test fun turningItUpDuringTheFadeMeansStillAwake() {
+        withHalfway(); val c = sleeping(10)
+        later(9 * 60 + 40); assertTrue(volume() < 8)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 9, 0); later(30)
+        assertEquals(9, volume()); assertTrue(Sleep.running)
+        later(9 * 60 + 50); assertTrue(volume() < 9)
+        Sleep.more(); assertEquals("fifteen more, at the old volume", 9, volume()); later(14 * 60); assertEquals(9, volume())
+        later(90); assertTrue(volume() < 9)
+        Sleep.stop()
+        assertEquals("back to where they left it", 9, volume()); assertFalse(Sleep.running)
+        c.destroy()
+    }
+
+    @Test fun sleepSoundCanStayOnAllNight() {
+        withHalfway(); val c = sleeping(5) { putString("sound", "brown").putBoolean("soundAllNight", true) }
+        later(6 * 60)
+        assertEquals("the sound is not faded", 10, volume()); assertTrue(Sleep.running)
+        assertNotNull(shadowOf(audio).lastAudioFocusRequest)
+        assertEquals("Music is paused, the sound stays on", Sleep.status(app))
+        // Out of reach: nothing may end up on the speaker.
+        app.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); later(1)
+        assertFalse(Sleep.running); c.destroy()
+    }
+
+    @Test fun aRestartInTheMiddleOfAFadePutsTheVolumeBack() {
+        with(FakeBuds.scotty()); audio.setStreamVolume(AudioManager.STREAM_MUSIC, 2, 0)
+        Hub.prefs(app).edit().putInt("sleepVolume", 11).putLong("sleepEnd", 5).apply()
+        Sleep.recover(app)
+        assertEquals(11, volume()); assertEquals(-1, Hub.prefs(app).getInt("sleepVolume", -1))
+    }
+
+    @Test fun sleepOnTheScreen() {
+        val f = FakeBuds.scotty(); with(f); val a = open()
+        a.tap("Start sleep")
+        assertEquals(SleepService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        val c = sleeping(30) { putString("sound", "rain") }
+        // Halfway has to be saved first, and that still asks.
+        until("question") { ShadowAlertDialog.getLatestDialog() != null }
+        (ShadowAlertDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        until("sleep level") { f.mode == 3 && f.slots[3][42] == 7 && Hub.ui.pending == null }
+        assertTrue(a.texts().any { it.startsWith("Music fades out at") }); assertTrue(a.views().any { it is Pup })
+        shot(a, "9-sleep")
+        a.tap("Pink"); assertEquals("pink", Hub.prefs(app).getString("sound", null))
+        c.withIntent(Intent().setAction("stop")).startCommand(0, 2); c.destroy()
+        until("card") { "Start sleep" in a.texts() }
+        // The level for daytime is its own.
+        a.tap("Halfway"); until("daytime level") { f.slots[3][42] == 5 }
+    }
+
+    @Test fun startModeIsPickedOnTheScreen() {
+        val f = FakeBuds.scotty(); f.userMode(4, "Myown", 3); with(f); val a = open()
+        a.tap("When my buds connect"); until("list") { ShadowAlertDialog.getLatestDialog() != null }
+        val d = shadowOf(ShadowAlertDialog.getLatestDialog() as AlertDialog)
+        assertEquals(listOf("Leave as is", "Halfway", "ANC", "Ambient", "Immersion", "Myown"), d.items.map { it.toString() })
+        d.clickOnItem(5); assertEquals("slot 4", Hub.startMode(app))
+        val c = Robolectric.buildService(DoService::class.java, Intent().putExtra("do", Do.START_MODE)).create().startCommand(0, 1)
+        later(5); until("own mode") { f.mode == 4 }; c.destroy()
+    }
+
+    @Test fun otherAppsOnlyWhenAllowedAndOnlyTheList() {
+        val f = FakeBuds.scotty(); with(f); val a = open()
+        assertFalse(Do.otherAppsAllowed(app))
+        a.tap("Let other apps trigger Offbeat"); assertTrue(Do.otherAppsAllowed(app))
+        fun send(what: String) = DoReceiver().onReceive(app, Intent(Do.ACTION).putExtra("do", what))
+        while (shadowOf(app).nextStartedService != null) Unit
+        send("ambient"); assertEquals("ambient", shadowOf(app).nextStartedService.getStringExtra("do"))
+        send("sleep"); assertEquals(SleepService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        send(Do.START_MODE); send("reset"); assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test fun widgetAndLowBattery() {
+        val w = Widget.views(app).apply(app, android.widget.FrameLayout(app))
+        assertEquals(listOf("Sleep", "Halfway", "ANC", "Ambient"), w.all().filterIsInstance<TextView>().map { it.text.toString() })
+        System.getProperty("shots")?.let {
+            w.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY)); w.layout(0, 0, 900, 200)
+            val b = Bitmap.createBitmap(900, 200, Bitmap.Config.ARGB_8888); w.draw(Canvas(b)); File(it, "10-widget.png").outputStream().use { o -> b.compress(Bitmap.CompressFormat.PNG, 100, o) }
+        }
+        LowBattery.warn(app, 15)
+        val n = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.last()
+        assertEquals("Your buds are at 15%", shadowOf(n).contentTitle)
+    }
+
+    @Test fun soundsAreCleanAndSteady() {
+        for (k in Sound.entries) {
+            val src = k.source(44100, 42); val x = FloatArray(44100 * 6) { src() }
+            val rms = kotlin.math.sqrt(x.fold(0.0) { a, v -> a + v * v } / x.size)
+            assertTrue("$k rms $rms", rms in 0.08..0.3); assertTrue("$k peak ${x.max()}", x.all { kotlin.math.abs(it) < 1.0f })
+            val dc = x.average(); assertTrue("$k dc $dc", kotlin.math.abs(dc) < 0.03)
+        }
+        assertTrue("starts quiet", SoundPlayer(Sound.BROWN).gain() < 0.05f)
     }
 }

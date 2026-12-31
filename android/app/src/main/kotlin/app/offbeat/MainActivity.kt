@@ -68,11 +68,16 @@ class MainActivity : Activity(), Hub.Listener {
 
     override fun onStart() {
         super.onStart()
+        Sleep.recover(this)
         Hub.add(this)
+        Sleep.watch(sleepChanged)
         Hub.connect()
     }
 
+    private val sleepChanged = { shape = null; onUi(Hub.ui) }
+
     override fun onStop() {
+        Sleep.unwatch(sleepChanged)
         Hub.remove(this)
         super.onStop()
     }
@@ -81,7 +86,7 @@ class MainActivity : Activity(), Hub.Listener {
         if (Build.VERSION.SDK_INT >= 31) requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
     }
 
-    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) = Hub.connect()
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) { if (code == 1) Hub.connect() }
 
     // What the hub reports
 
@@ -106,7 +111,7 @@ class MainActivity : Activity(), Hub.Listener {
         val half = kind == Noise.HALF
         val text = getString(if (half) R.string.half_text else R.string.need_text, slot)
         AlertDialog.Builder(this).setTitle(if (half) R.string.half_title else R.string.need_title).setMessage(text)
-            .setPositiveButton(R.string.need_yes) { _, _ -> Hub.setNoise(kind, mayCreate = true) }
+            .setPositiveButton(R.string.need_yes) { _, _ -> if (half && Sleep.running) Hub.setSleepLevel(mayCreate = true) else Hub.setNoise(kind, mayCreate = true) }
             .setNegativeButton(R.string.cancel, null).show()
     }
 
@@ -167,12 +172,14 @@ class MainActivity : Activity(), Hub.Listener {
         header(ui.name, if (s.firmware.isEmpty()) getString(R.string.st_ready) else getString(R.string.fw, s.model.name, s.firmware.substringBefore('+')))
         battery(s)
         noise(ui, s)
+        sleep(s)
         if (!ui.full) return
         modes(s)
         immersive(s)
         equalizer(s)
         touch(s)
         calls(s)
+        extras()
         looks()
         footer(s)
     }
@@ -247,15 +254,9 @@ class MainActivity : Activity(), Hub.Listener {
             binders += { u, st -> if (u.pending == null) slide.set(10 - (st.live?.cnc ?: st.current?.level ?: 0)) }
         }
         if (s.quietest != null) {
-            val prefs = Hub.prefs(this)
-            val (row, set) = kit.switchRow(getString(if (half) R.string.auto_half else R.string.auto_off), getString(if (half) R.string.auto_half_sub else R.string.auto_off_sub)) { on ->
-                prefs.edit().putBoolean("autoOff", on).apply()
-                // Also the moment to save the mode for it, while someone is here to say yes.
-                val saved = if (half) Hub.ui.buds?.ourHalf else Hub.ui.buds?.ourOff
-                if (on && (half || s.offWay == OffWay.MODE) && saved == null) Hub.setNoise(first)
-            }
+            val (row, set) = kit.valueRow(getString(R.string.on_connect)) { pickStart() }
             card.addView(row, kit.wide(top = 8))
-            binders += { _, _ -> set(prefs.getBoolean("autoOff", false)) }
+            binders += { _, st -> set(startName(Hub.startMode(this), st)) }
         }
         if (s.hasModes) {
             val prefs = Hub.prefs(this)
@@ -263,6 +264,94 @@ class MainActivity : Activity(), Hub.Listener {
             card.addView(row, kit.wide(top = 4))
             binders += { _, _ -> set(prefs.getBoolean("announce", false)) }
         }
+        section(card)
+    }
+
+    private fun startName(m: String?, s: BudsState): String = when {
+        m == null -> getString(R.string.start_none)
+        m == Hub.QUIETEST -> getString(if (s.quietest == Noise.HALF) R.string.half else R.string.off)
+        m == Noise.ANC.name -> getString(R.string.anc)
+        m == Noise.AMBIENT.name -> getString(R.string.ambient)
+        else -> m.substringAfter(' ').toIntOrNull().let { n -> s.slots.firstOrNull { it.index == n && !it.isEmpty } }?.let(::slotName) ?: getString(R.string.start_none)
+    }
+
+    private fun pickStart() {
+        val s = Hub.ui.buds ?: return
+        val own = s.slots.filter { !it.isEmpty && !it.isHalf && !it.isOurs && it.index != s.quiet && it.index != s.aware }
+        val ids = listOf("none", Hub.QUIETEST, Noise.ANC.name, Noise.AMBIENT.name) + own.map { "slot ${it.index}" }
+        val names = ids.map { startName(it.takeIf { id -> id != "none" }, s) }
+        AlertDialog.Builder(this).setTitle(R.string.on_connect)
+            .setSingleChoiceItems(names.toTypedArray(), ids.indexOf(Hub.startMode(this) ?: "none")) { d, i ->
+                d.dismiss()
+                Hub.prefs(this).edit().putString("startMode", ids[i]).apply()
+                val b = Hub.ui.buds
+                // Also the moment to save the mode for it, while someone is here to say yes.
+                val saved = b?.offWay in setOf(OffWay.LIVE, OffWay.LEVEL_FLAG) || (if (b?.quietest == Noise.HALF) b.ourHalf else b?.ourOff) != null
+                if (ids[i] == Hub.QUIETEST && b?.quietest != null && !saved) Hub.setNoise(b.quietest!!)
+                onUi(Hub.ui)
+            }.show()
+    }
+
+    private fun sleep(s: BudsState) {
+        val card = kit.card(getString(R.string.sleep), getString(R.string.sleep_sub))
+        val prefs = Hub.prefs(this)
+        fun save(key: String, v: Int) = prefs.edit().putInt(key, v).apply()
+        if (Sleep.running) {
+            card.addView(Pup(this, kit), kit.wide(top = 8))
+            card.addView(kit.text(Sleep.status(this).orEmpty(), 15f, bold = true).apply { gravity = Gravity.CENTER }, kit.wide(top = 8))
+            card.addView(kit.row().apply {
+                addView(kit.button(getString(R.string.sleep_more)) { Sleep.more() }, kit.share())
+                addView(kit.button(getString(R.string.sleep_stop), true) { Sleep.stop() }, kit.share(start = 10))
+            }, kit.wide(top = 12))
+        } else {
+            val time = Slide(kit, getString(R.string.sleep_after), 1, 24, { getString(R.string.minutes, it * 5) }) { save("sleepMinutes", it * 5) }
+            time.set(Sleep.minutes(this) / 5)
+            card.addView(time, kit.wide(top = 12))
+        }
+        if (s.live != null || s.quietest == Noise.HALF) {
+            val level = Slide(kit, getString(R.string.sleep_level), 0, 10, { it.toString() }) {
+                save("sleepLevel", it)
+                if (Sleep.running) Hub.setSleepLevel()
+            }
+            level.set(prefs.getInt("sleepLevel", 5))
+            card.addView(level, kit.wide(top = if (Sleep.running) 16 else 6))
+        }
+        val kinds = listOf(null) + Sound.entries
+        val now = Sound.of(prefs.getString("sound", null))
+        card.addView(kit.text(getString(R.string.sound), 14f), kit.wide(top = 8))
+        val choice = Choice(kit, listOf(R.string.sound_none, R.string.sound_brown, R.string.sound_pink, R.string.sound_rain).map(::getString)) {
+            prefs.edit().putString("sound", kinds[it]?.id).apply()
+            sleepChanged()
+        }
+        choice.select(kinds.indexOf(now))
+        card.addView(choice, kit.wide(top = 8))
+        if (now != null) {
+            val loud = Slide(kit, getString(R.string.sound_volume), 1, 100, { "$it%" }) { save("soundVolume", it) }
+            loud.set(prefs.getInt("soundVolume", 20))
+            card.addView(loud, kit.wide(top = 10))
+            val (row, set) = kit.switchRow(getString(R.string.sound_night), getString(R.string.sound_night_sub)) { prefs.edit().putBoolean("soundAllNight", it).apply() }
+            set(prefs.getBoolean("soundAllNight", false))
+            card.addView(row, kit.wide())
+        }
+        if (!Sleep.running) card.addView(kit.button(getString(R.string.sleep_start), true) { Sleep.start(this) }, kit.wide(top = 12))
+        section(card)
+    }
+
+    private fun extras() {
+        val card = kit.card(getString(R.string.extras))
+        val prefs = Hub.prefs(this)
+        val (battery, setBattery) = kit.switchRow(getString(R.string.low_battery), getString(R.string.low_sub, LowBattery.LOW)) { on ->
+            prefs.edit().putBoolean("lowBattery", on).apply()
+            if (on) {
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+                LowBattery.watch(this)
+            }
+        }
+        setBattery(LowBattery.wanted(this))
+        val (others, setOthers) = kit.switchRow(getString(R.string.others), getString(R.string.others_sub)) { Do.allowOtherApps(this, it) }
+        setOthers(Do.otherAppsAllowed(this))
+        card.addView(battery, kit.wide())
+        card.addView(others, kit.wide(top = 6))
         section(card)
     }
 
@@ -430,7 +519,7 @@ class MainActivity : Activity(), Hub.Listener {
         if (s.offWay != OffWay.LIVE) for ((kind, slot) in listOf(Noise.HALF to s.ourHalf, Noise.OFF to s.ourOff)) {
             if (slot == null) continue
             root.addView(kit.button(getString(if (kind == Noise.HALF) R.string.remove_half else R.string.remove_off)) {
-                Hub.prefs(this).edit().putBoolean("autoOff", false).apply()
+                Hub.prefs(this).edit().putString("startMode", "none").apply()
                 Hub.change(done = { ok -> if (ok) Toast.makeText(this, R.string.removed, Toast.LENGTH_SHORT).show() }) { it.remove(kind) }
             }, kit.wide(top = 10))
         }

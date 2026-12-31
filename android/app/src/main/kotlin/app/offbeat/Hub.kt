@@ -40,6 +40,8 @@ data class Ui(
  */
 @SuppressLint("StaticFieldLeak") // application context only
 object Hub {
+    const val QUIETEST = "quietest"
+
     interface Listener {
         fun onUi(ui: Ui)
         fun onProblem(p: Problem, detail: String) {}
@@ -203,15 +205,32 @@ object Hub {
             if (b.isOpen) publish(ui.copy(buds = b.state, canLevel = b.canSetLevel, pending = null, pendingMode = null))
         }
         val result = ok
-        main.post { done(result) }
+        main.post {
+            done(result)
+            if (listeners.isEmpty()) main.postDelayed(closeLater, 15_000)
+        }
     }
 
     fun setNoise(n: Noise, mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) =
         change(n, done = done) { apply(it, n, mayCreate) }
 
-    /** Halfway goes to the level picked on the main screen. */
+    /** Halfway goes to the level picked on the main screen, also after sleep used another one. */
     private fun apply(b: Buds, n: Noise, mayCreate: Boolean = false) {
         if (n == Noise.HALF) b.quietAt(prefs(context).getInt("halfLevel", 5), mayCreate) else b.setNoise(n, mayCreate)
+    }
+
+    fun setSleepLevel(mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) = change(done = done) { it.quietAt(prefs(context).getInt("sleepLevel", 5), mayCreate) }
+
+    /** What to switch to when the buds connect: nothing, a [Noise] name, or "slot N" for a mode of the user's own. */
+    fun startMode(c: Context): String? = prefs(c).run { getString("startMode", null) ?: if (getBoolean("autoOff", false)) QUIETEST else null }?.takeIf { it != "none" }
+
+    fun runStartMode(done: (Boolean) -> Unit) {
+        val m = startMode(context) ?: return done(true)
+        when {
+            m == QUIETEST -> setQuietest(done)
+            m.startsWith("slot ") -> change(done = done) { it.setMode(m.substringAfter(' ').toInt()) }
+            else -> setNoise(Noise.valueOf(m), done = done)
+        }
     }
 
     fun setMode(slot: Int) = change(pendingMode = slot) { it.setMode(slot) }

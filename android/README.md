@@ -3,13 +3,17 @@
 An Android app for Bose earbuds that gets as close to noise cancelling off as your buds allow. No
 Bose app, no account, and no internet permission, so nothing can leave the phone on its own.
 
-![Offbeat halfway on 1st gen buds, on newer buds, and the bud check](../docs/media/offbeat.png)
+![Offbeat halfway on 1st gen buds, sleep mode with a napping chihuahua, and the bud check](../docs/media/offbeat.png)
 
 ## What it does
 
 - **Off, ANC or Ambient**, in the app or from a quick settings tile
 - **Halfway** in place of Off on buds that can't switch it off, with a level you can move
-- **Start with ANC off**, or halfway, each time the buds connect (off until you turn it on)
+- **Sleep**: turns the ANC to your sleep level, fades the music out over the last minute, pauses it
+  and puts the volume back. Works with any player and with the screen off
+- **Sleep sounds** made on the phone: brown noise, pink noise and rain, until the timer ends or all night
+- A mode of your choice each time the buds connect (off until you pick one)
+- Home screen widget, app shortcuts, a second tile for Sleep, and a low battery warning
 - Modes and starred modes, immersive audio, equalizer
 - Hold shortcuts, touch controls, in-ear detection
 - Two devices at once, own voice on calls, battery of each bud and the case
@@ -50,6 +54,19 @@ sign-in commands are not on it.
 
 If something doesn't work, **Check what my buds support** at the bottom has the answers your buds
 gave, ready to copy. If the app crashes, it shows what went wrong with a Copy button.
+
+## From Tasker and other apps
+
+Switch on **Let other apps trigger Offbeat** first. Then send the action `app.offbeat.DO` to the package
+`app.offbeat`, with a text extra `do` set to `sleep`, `stop`, `quiet`, `anc` or `ambient`. `sleep` also
+takes a whole number `minutes`.
+
+```bash
+adb shell am broadcast -a app.offbeat.DO -p app.offbeat --es do sleep --ei minutes 45
+```
+
+Send it as a broadcast for the modes. For `sleep`, send it to an **activity** instead if Android blocks
+it, because apps in the background may not always start a timer.
 
 ## Building
 

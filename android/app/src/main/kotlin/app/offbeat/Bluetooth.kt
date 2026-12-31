@@ -45,6 +45,13 @@ object Bluetooth {
         true
     }
 
+    /** The level Android got over the call profile, or null when it has none. Hidden, like the one above. */
+    fun battery(d: BluetoothDevice): Int? = try {
+        (d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int).takeIf { it in 0..100 }
+    } catch (_: ReflectiveOperationException) {
+        null
+    }
+
     /**
      * Tries the likely channels until one answers as BMAP. The insecure socket is used first because
      * asking for a fresh authentication while the buds are still connecting can upset the pairing.
