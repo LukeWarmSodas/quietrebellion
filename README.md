@@ -96,8 +96,8 @@ See **[csharp/README.md](csharp/README.md)** for build, publish, and tray-app do
 
 ### Android (this fork)
 
-**Offbeat** controls Bose earbuds from the phone and can switch ANC completely off, not only between
-ANC and Ambient. It has a quick settings tile, modes, equalizer, touch shortcuts and a check screen
+**Offbeat** controls Bose earbuds from the phone. It switches ANC completely off on buds that allow
+it, and adds a halfway mode on those that don't. It has a quick settings tile, modes, equalizer, touch shortcuts and a check screen
 that shows what your buds support.
 
 ![Offbeat](docs/media/offbeat.png)

@@ -28,6 +28,16 @@
     <string name="ambient">Ambient</string>
     <string name="off_none">These buds don\'t report an ANC switch, so there is no true Off here.</string>
     <string name="off_unsure">These buds aren\'t clear about having an ANC switch. You can try Off once and see.</string>
+    <string name="half">Halfway</string>
+    <string name="half_why">Your buds ignore a real ANC off, so Halfway is a mode between ANC and Ambient.</string>
+    <string name="half_tune">Not a real Off. Move the level to find what feels closest to it.</string>
+    <string name="auto_half">Start halfway</string>
+    <string name="auto_half_sub">Switches to Halfway each time your buds connect to this phone.</string>
+    <string name="half_title">Add a halfway mode?</string>
+    <string name="half_text">Offbeat will save a mode called \"Halfway\" in empty slot %1$d on your buds, with the level in the middle, then switch to it. Your own modes stay as they are, and you can remove it any time.</string>
+    <string name="remove_half">Remove the halfway mode from my buds</string>
+    <string name="tile_half">Halfway ANC</string>
+    <string name="auto_running_half">Switching your buds to Halfway</string>
     <string name="noise_other">Now on: %1$s</string>
     <string name="mode_custom">a custom setting</string>
     <string name="level">Noise cancelling level</string>
@@ -40,7 +50,7 @@
     <string name="need_yes">Add it</string>
     <string name="cancel">Cancel</string>
 
-    <string name="p_no_slot">All mode slots on your buds are full. Delete one in the Bose app to make room for Off.</string>
+    <string name="p_no_slot">All mode slots on your buds are full. Delete one in the Bose app to make room.</string>
     <string name="p_not_confirmed">Your buds didn\'t keep that change.</string>
     <string name="p_refused">Your buds refused that change.</string>
     <string name="p_lost">Lost the connection to your buds.</string>
@@ -103,6 +113,9 @@
     <string name="copied">Copied</string>
     <string name="share">Share</string>
     <string name="fw">%1$s, firmware %2$s</string>
+    <string name="crash_title">Offbeat crashed</string>
+    <string name="crash_sub">Copy this and send it back so it can be fixed. It has your phone model and the error, nothing about your buds or accounts.</string>
+    <string name="crash_again">Open Offbeat again</string>
     <string name="not_bose">Unofficial app, not made by Bose.</string>
 
     <string name="tile_label">ANC fully off</string>

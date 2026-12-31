@@ -48,6 +48,10 @@ class MainActivity : Activity(), Hub.Listener {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (Crash.last(this) != null) {
+            startActivity(Intent(this, CrashActivity::class.java))
+            return finish()
+        }
         Hub.init(this)
         setUp()
         if (!Hub.allowed(this)) askPermission()
@@ -86,7 +90,7 @@ class MainActivity : Activity(), Hub.Listener {
         val s = ui.buds
         val next: Any = if (ui.status != Status.READY || s == null) listOf(ui.status, ui.name)
         else listOf(
-            ui.name, ui.full, s.offWay, s.slots.map { Triple(it.index, it.isEmpty, it.name) }, ui.canLevel, s.spatialNow != null, s.eq.size,
+            ui.name, ui.full, s.offWay, s.quietest, s.slots.map { Triple(it.index, it.isEmpty, it.name) }, ui.canLevel, s.spatialNow != null, s.eq.size,
             s.toggles.keys, s.shortcuts.map { it.button }, s.multipoint?.canSwitch, s.selfVoice != null, s.favorites != null, s.firmware,
         )
         if (next != shape) {
@@ -98,10 +102,11 @@ class MainActivity : Activity(), Hub.Listener {
         if (s != null) binders.forEach { it(ui, s) }
     }
 
-    override fun onNeedsOffMode(slot: Int, unsure: Boolean) {
-        val text = getString(R.string.need_text, slot) + if (unsure) "\n\n" + getString(R.string.need_unsure) else ""
-        AlertDialog.Builder(this).setTitle(R.string.need_title).setMessage(text)
-            .setPositiveButton(R.string.need_yes) { _, _ -> Hub.setNoise(Noise.OFF, mayCreate = true) }
+    override fun onNeedsMode(kind: Noise, slot: Int, unsure: Boolean) {
+        val half = kind == Noise.HALF
+        val text = getString(if (half) R.string.half_text else R.string.need_text, slot) + if (unsure) "\n\n" + getString(R.string.need_unsure) else ""
+        AlertDialog.Builder(this).setTitle(if (half) R.string.half_title else R.string.need_title).setMessage(text)
+            .setPositiveButton(R.string.need_yes) { _, _ -> Hub.setNoise(kind, mayCreate = true) }
             .setNegativeButton(R.string.cancel, null).show()
     }
 
@@ -191,21 +196,25 @@ class MainActivity : Activity(), Hub.Listener {
 
     private fun noise(ui: Ui, s: BudsState) {
         val card = kit.card(getString(R.string.noise))
-        val kinds = listOf(Noise.OFF, Noise.ANC, Noise.AMBIENT)
+        val first = s.quietest ?: Noise.OFF
+        val half = first == Noise.HALF
+        val kinds = listOf(first, Noise.ANC, Noise.AMBIENT)
         val choice = Choice(
-            kit, listOf(getString(R.string.off), getString(R.string.anc), getString(R.string.ambient)),
-            listOf(R.drawable.ic_off, R.drawable.ic_anc, R.drawable.ic_ambient), 92,
+            kit, listOf(getString(if (half) R.string.half else R.string.off), getString(R.string.anc), getString(R.string.ambient)),
+            listOf(if (half) R.drawable.ic_half else R.drawable.ic_off, R.drawable.ic_anc, R.drawable.ic_ambient), 92,
         ) { Hub.setNoise(kinds[it]) }
-        choice.enable(0, s.offWay != OffWay.NONE)
+        choice.enable(0, s.quietest != null)
         card.addView(choice, kit.wide(top = 12))
         val note = kit.text("", 13f, kit.look.dim)
         card.addView(note, kit.wide(top = 10))
         binders += { u, st ->
             choice.select(kinds.indexOf(u.pending ?: st.noise), u.pending != null)
             val text = when {
-                st.offWay == OffWay.NONE -> getString(R.string.off_none)
+                st.noise == Noise.HALF -> getString(R.string.half_tune)
+                !half && st.offWay == OffWay.NONE -> getString(R.string.off_none)
                 st.offWay == OffWay.MODE_UNSURE && st.ourOff == null -> getString(R.string.off_unsure)
                 st.noise == Noise.OTHER -> getString(R.string.noise_other, st.current?.let(::slotName) ?: getString(R.string.mode_custom))
+                half -> getString(R.string.half_why)
                 else -> ""
             }
             note.text = text
@@ -216,12 +225,13 @@ class MainActivity : Activity(), Hub.Listener {
             card.addView(slide, kit.wide(top = 12))
             binders += { _, st -> slide.set(10 - (st.live?.cnc ?: st.current?.level ?: 0)) }
         }
-        if (s.offWay != OffWay.NONE) {
+        if (s.quietest != null) {
             val prefs = Hub.prefs(this)
-            val (row, set) = kit.switchRow(getString(R.string.auto_off), getString(R.string.auto_off_sub)) { on ->
+            val (row, set) = kit.switchRow(getString(if (half) R.string.auto_half else R.string.auto_off), getString(if (half) R.string.auto_half_sub else R.string.auto_off_sub)) { on ->
                 prefs.edit().putBoolean("autoOff", on).apply()
-                // Also the moment to save the Off mode, while someone is here to say yes.
-                if (on && (s.offWay == OffWay.MODE || s.offWay == OffWay.MODE_UNSURE) && Hub.ui.buds?.ourOff == null) Hub.setNoise(Noise.OFF)
+                // Also the moment to save the mode for it, while someone is here to say yes.
+                val saved = if (half) Hub.ui.buds?.ourHalf else Hub.ui.buds?.ourOff
+                if (on && (half || s.offWay == OffWay.MODE || s.offWay == OffWay.MODE_UNSURE) && saved == null) Hub.setNoise(first)
             }
             card.addView(row, kit.wide(top = 8))
             binders += { _, _ -> set(prefs.getBoolean("autoOff", false)) }
@@ -230,6 +240,7 @@ class MainActivity : Activity(), Hub.Listener {
     }
 
     private fun slotName(s: Slot) = when {
+        s.isHalf -> getString(R.string.half)
         s.name.isNotEmpty() && s.name != "None" -> s.name
         else -> getString(R.string.mode_n, s.index)
     }
@@ -389,10 +400,11 @@ class MainActivity : Activity(), Hub.Listener {
 
     private fun footer(s: BudsState) {
         root.addView(kit.button(getString(R.string.check)) { startActivity(Intent(this, CheckActivity::class.java)) }, kit.wide(top = 14))
-        if (s.ourOff != null && s.offWay != OffWay.LIVE) {
-            root.addView(kit.button(getString(R.string.remove_off)) {
+        if (s.offWay != OffWay.LIVE) for ((kind, slot) in listOf(Noise.HALF to s.ourHalf, Noise.OFF to s.ourOff)) {
+            if (slot == null) continue
+            root.addView(kit.button(getString(if (kind == Noise.HALF) R.string.remove_half else R.string.remove_off)) {
                 Hub.prefs(this).edit().putBoolean("autoOff", false).apply()
-                Hub.change(done = { ok -> if (ok) Toast.makeText(this, R.string.removed, Toast.LENGTH_SHORT).show() }) { it.removeOff() }
+                Hub.change(done = { ok -> if (ok) Toast.makeText(this, R.string.removed, Toast.LENGTH_SHORT).show() }) { it.remove(kind) }
             }, kit.wide(top = 10))
         }
         root.addView(kit.text(getString(R.string.not_bose), 12f, kit.look.dim).apply { gravity = Gravity.CENTER }, kit.wide(top = 18))

@@ -2,10 +2,10 @@ package app.offbeat.bmap
 
 import java.io.Closeable
 
-/** Off needs a mode saved on the buds first, and that needs a yes. */
-class NeedsOffMode(val slot: Int, val unsure: Boolean) : Exception()
+/** Off, or halfway, needs a mode saved on the buds first, and that needs a yes. */
+class NeedsMode(val kind: Noise, val slot: Int, val unsure: Boolean) : Exception()
 
-/** No empty place for the Off mode. The user's own modes are never replaced. */
+/** No empty place for that mode. The user's own modes are never replaced. */
 class NoFreeSlot : Exception()
 
 /** The buds accepted the change but report something else afterwards. */
@@ -33,6 +33,8 @@ class Buds(private val s: Session) : Closeable {
         val slots = mutableListOf<Slot>()
         for (i in 0..last) slots += s.get(A.MODE_CONFIG, i)?.let(Slot::parse) ?: break
         state = state.copy(
+            // Decides whether Off is worth offering, so it is read up here.
+            firmware = s.get(A.FIRMWARE)?.let { p -> String(CharArray(p.size) { p[it].toChar() }).trimEnd('\u0000') } ?: "",
             battery = s.get(A.BATTERY)?.let(Battery::parse),
             caps = caps,
             slots = slots,
@@ -52,7 +54,6 @@ class Buds(private val s: Session) : Closeable {
             else if (inEar != null && t.inEarBit >= 0 && inEar.supports(t.inEarBit)) toggles[t] = inEar.enabled(t.inEarBit)
         }
         state = state.copy(
-            firmware = s.get(A.FIRMWARE)?.let { p -> String(CharArray(p.size) { p[it].toChar() }).trimEnd('\u0000') } ?: "",
             favorites = s.get(A.FAVORITES)?.let(Favorites::parse),
             spatial = if (state.live == null) s.get(A.SPATIAL)?.firstOrNull() else null,
             eq = s.get(A.EQ)?.let(Band::parse) ?: emptyList(),
@@ -93,11 +94,12 @@ class Buds(private val s: Session) : Closeable {
 
     /**
      * Switches noise control and reads it back.
-     * @param mayCreate the user said yes to saving an Off mode in an empty slot.
+     * @param mayCreate the user said yes to saving a mode for it in an empty slot.
      */
     fun setNoise(to: Noise, mayCreate: Boolean = false): BudsState {
         when (to) {
             Noise.OFF -> switchOff(mayCreate)
+            Noise.HALF -> s.start(A.MODE, payload((state.ourHalf ?: create(Noise.HALF, mayCreate)).index, 0))
             Noise.ANC -> switchTo(state.quiet)
             Noise.AMBIENT -> switchTo(state.aware)
             Noise.OTHER -> return state
@@ -116,25 +118,26 @@ class Buds(private val s: Session) : Closeable {
                 s.set(A.LIVE, now.copy(auto = 0, anc = 0).bytes())
             }
             OffWay.LEVEL_FLAG -> s.set(A.CNC, payload(st.cnc!!.step, 0))
-            OffWay.MODE, OffWay.MODE_UNSURE -> s.start(A.MODE, payload((st.ourOff ?: createOff(mayCreate)).index, 0))
+            OffWay.MODE, OffWay.MODE_UNSURE -> s.start(A.MODE, payload((st.ourOff ?: create(Noise.OFF, mayCreate)).index, 0))
             OffWay.NONE -> throw BudsException("no ANC switch on these buds")
         }
     }
 
-    private fun createOff(allowed: Boolean): Slot {
+    private fun create(kind: Noise, allowed: Boolean): Slot {
         val free = state.freeSlot ?: throw NoFreeSlot()
-        if (!allowed) throw NeedsOffMode(free.index, state.offWay == OffWay.MODE_UNSURE)
+        if (!allowed) throw NeedsMode(kind, free.index, kind == Noise.OFF && state.offWay == OffWay.MODE_UNSURE)
         // Look again right before writing: the slot may have been filled from the Bose app meanwhile.
         val fresh = s.get(A.MODE_CONFIG, free.index)?.let(Slot::parse) ?: throw BudsException("slot ${free.index} did not answer")
-        if (!fresh.isEmpty) { state = withSlot(fresh); return createOff(false) }
-        val p = Slot.write(fresh.size, free.index, 0, Slot.OFF_NAME, level = 0, spatial = 0, wind = 0, anc = 0)
+        if (!fresh.isEmpty) { state = withSlot(fresh); return create(kind, false) }
+        val p = if (kind == Noise.OFF) Slot.write(fresh.size, free.index, 0, Slot.OFF_NAME, level = 0, spatial = 0, wind = 0, anc = 0)
+        else Slot.write(fresh.size, free.index, 0, Slot.HALF_NAME, level = 5, spatial = 0, wind = 0, anc = 1)
         s.set(A.MODE_CONFIG, p)
         val saved = s.get(A.MODE_CONFIG, free.index)?.let(Slot::parse) ?: throw BudsException("slot ${free.index} did not answer")
         state = withSlot(saved)
-        if (!saved.isOurs) {
-            // Saved with ANC still on would be a fake Off. Clear it again.
-            runCatching { removeSlot(saved) }
-            throw NotConfirmed("the buds kept ANC on in the saved mode")
+        if (if (kind == Noise.OFF) !saved.isOurs else !(saved.isHalf && saved.level == 5)) {
+            // An Off with ANC still on would be a fake one. Clear what was saved.
+            if (!saved.isEmpty) runCatching { removeSlot(saved) }
+            throw NotConfirmed("the buds did not keep the saved mode")
         }
         return saved
     }
@@ -166,9 +169,9 @@ class Buds(private val s: Session) : Closeable {
         return state
     }
 
-    /** Clears the Off mode this app saved, and only that one. */
-    fun removeOff(): BudsState {
-        val ours = state.ourOff ?: return state
+    /** Clears the Off or the halfway mode this app saved, and nothing else. */
+    fun remove(kind: Noise): BudsState {
+        val ours = (if (kind == Noise.HALF) state.ourHalf else state.ourOff) ?: return state
         // The slot in use can't be cleared from under itself.
         if (state.mode == ours.index) setNoise(Noise.ANC)
         removeSlot(ours)
@@ -309,7 +312,7 @@ class Buds(private val s: Session) : Closeable {
     private fun hideName(p: IntArray): String {
         val slot = Slot.parse(p) ?: return Frame(A.MODE_CONFIG, Op.STATUS, p).hex()
         fun hex(from: Int, to: Int) = p.slice(from until to).joinToString("") { "%02x".format(it) }
-        val name = if (!slot.editable || slot.isEmpty || slot.isOurs) slot.name else "(hidden)"
+        val name = if (!slot.editable || slot.isEmpty || slot.isOurs || slot.isHalf) slot.name else "(hidden)"
         return "${hex(0, 6)} \"$name\" ${hex(38, p.size)} (${p.size} bytes)"
     }
 

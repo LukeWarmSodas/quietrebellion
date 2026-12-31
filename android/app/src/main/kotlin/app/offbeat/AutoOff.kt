@@ -17,9 +17,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import app.offbeat.bmap.Noise
 
-/** "Start with ANC off": runs once each time the buds' audio connects, if the user switched it on. */
+/** "Start with ANC off", or halfway: runs once each time the buds' audio connects, if the user switched it on. */
 class AutoOffReceiver : BroadcastReceiver() {
     @SuppressLint("MissingPermission")
     override fun onReceive(c: Context, i: Intent) {
@@ -38,7 +37,7 @@ class AutoOffReceiver : BroadcastReceiver() {
     }
 }
 
-/** Lives for a few seconds: waits for the buds to settle, switches ANC off, leaves. */
+/** Lives for a few seconds: waits for the buds to settle, switches once, leaves. */
 class AutoOffService : Service(), Hub.Listener {
     private val main = Handler(Looper.getMainLooper())
     private var tries = 0
@@ -51,7 +50,7 @@ class AutoOffService : Service(), Hub.Listener {
         val nm = getSystemService(NotificationManager::class.java)!!
         nm.createNotificationChannel(NotificationChannel("auto", getString(R.string.auto_channel), NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "auto").setSmallIcon(R.drawable.ic_off)
-            .setContentTitle(getString(R.string.auto_running)).build()
+            .setContentTitle(getString(if (Hub.isHalfway(this)) R.string.auto_running_half else R.string.auto_running)).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(1, n)
         Hub.add(this)
@@ -63,7 +62,7 @@ class AutoOffService : Service(), Hub.Listener {
 
     private fun attempt() {
         tries++
-        Hub.setNoise(Noise.OFF) { ok -> if (ok || tries >= 3) stopSelf() else main.postDelayed(::attempt, 5000) }
+        Hub.setQuietest { ok -> if (ok || tries >= 3) stopSelf() else main.postDelayed(::attempt, 5000) }
     }
 
     override fun onUi(ui: Ui) {}

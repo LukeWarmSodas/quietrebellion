@@ -92,10 +92,13 @@ data class Slot(
     /** 1st gen buds leave the "in use" flag at 0 even for Quiet, so the name id and name count too. */
     val isEmpty get() = editable && !inUseFlag && nameId == 0 && (name.isEmpty() || name == "None")
     val isOff get() = !isEmpty && anc == 0
-    val isOurs get() = editable && isOff && name == OFF_NAME
+    val isOurs get() = editable && isOff && name == OFF_NAME && nameId == 0
+    /** The halfway mode this app saved. Modes from the Bose app have a name id, this one has none. */
+    val isHalf get() = editable && nameId == 0 && name == HALF_NAME
 
     companion object {
         const val OFF_NAME = "Off"
+        const val HALF_NAME = "Halfway"
         const val QUIET = 1
         const val AWARE = 2
 
@@ -133,9 +136,10 @@ data class Slot(
 
 data class Band(val id: Int, val min: Int, val max: Int, val value: Int) {
     companion object {
+        /** A band whose range makes no sense is left out, so an unknown layout shows no equalizer. */
         fun parse(p: IntArray): List<Band> = (0..p.size - 4 step 4).map { i ->
             Band(p[i + 3], p[i].toByte().toInt(), p[i + 1].toByte().toInt(), p[i + 2].toByte().toInt())
-        }
+        }.filter { it.min < it.max && it.value in it.min..it.max }
     }
 }
 
@@ -199,7 +203,8 @@ data class InEar(val b0: Int, val b1: Int) {
     }
 }
 
-enum class Noise { OFF, ANC, AMBIENT, OTHER }
+/** HALF is a saved mode between ANC and Ambient, for buds that can't switch ANC off. */
+enum class Noise { OFF, HALF, ANC, AMBIENT, OTHER }
 
 /** How Off is done on these buds, and how sure that is. */
 enum class OffWay {
@@ -247,12 +252,15 @@ data class BudsState(
     val quiet get() = slots.firstOrNull { it.nameId == Slot.QUIET && !it.editable }?.index ?: model.quietSlot
     val aware get() = slots.firstOrNull { it.nameId == Slot.AWARE && !it.editable }?.index ?: model.awareSlot
     val ourOff get() = slots.firstOrNull { it.isOurs }
-    val freeSlot get() = slots.firstOrNull { it.isEmpty && it.size >= 48 }
+    val ourHalf get() = slots.firstOrNull { it.isHalf }
+    val freeSlot get() = slots.firstOrNull { it.isEmpty }
     val hasModes get() = slots.isNotEmpty()
 
     val offWay: OffWay
         get() = when {
             live != null -> OffWay.LIVE
+            // Shown on real buds to do nothing. A newer firmware gets a fresh chance.
+            model.ignoresOff(firmware) -> OffWay.NONE
             slots.any { it.size >= 48 } -> when {
                 caps?.hasAncSwitch == true -> OffWay.MODE
                 // A preset that says "ANC on" means the byte is really used.
@@ -268,10 +276,19 @@ data class BudsState(
             live != null && live.anc == 0 -> Noise.OFF
             live == null && cnc != null && cnc.canSwitchOff && !cnc.on -> Noise.OFF
             live == null && offWay in setOf(OffWay.MODE, OffWay.MODE_UNSURE) && current?.isOff == true && current?.editable == true -> Noise.OFF
+            current?.isHalf == true -> Noise.HALF
             mode == quiet -> Noise.ANC
             mode == aware -> Noise.AMBIENT
             mode == -1 && cnc != null -> if (cnc.step == 0) Noise.ANC else Noise.OTHER
             else -> Noise.OTHER
+        }
+
+    /** What the first button does: a real Off, or the closest thing, or null when the buds have neither. */
+    val quietest: Noise?
+        get() = when {
+            offWay != OffWay.NONE -> Noise.OFF
+            slots.any { it.editable } -> Noise.HALF
+            else -> null
         }
 
     val spatialNow get() = live?.spatial ?: spatial

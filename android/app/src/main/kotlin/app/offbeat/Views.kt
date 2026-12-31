@@ -269,7 +269,7 @@ class Slide(private val kit: Kit, private val label: String, private val min: In
     }
 
     private fun put(v: Int) {
-        value = v.coerceIn(min, max)
+        value = v.coerceIn(min, maxOf(min, max))
         number.text = show(value)
         contentDescription = "$label, ${show(value)}"
         track.invalidate()

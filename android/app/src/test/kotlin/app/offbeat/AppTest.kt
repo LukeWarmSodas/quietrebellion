@@ -82,11 +82,10 @@ class AppTest {
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun firstOffAsksThenWorks() {
-        val f = FakeBuds.scotty(); with(f)
+    @Test fun offOnNewerFirmwareAsksThenWorks() {
+        val f = FakeBuds.newerScotty(); with(f)
         val a = open()
-        shot(a, "1-connected")
-        a.tap("Off")
+                a.tap("Off")
         until("question") { ShadowAlertDialog.getLatestDialog() != null && Hub.ui.pending == null }
         assertTrue(f.received.none { it.op == Op.SETGET && it.addr == A.MODE_CONFIG })
         val d = ShadowAlertDialog.getLatestDialog() as AlertDialog
@@ -96,7 +95,6 @@ class AppTest {
         assertEquals(3, f.mode)
         assertTrue(a.views().first { it.contentDescription == "Off" }.isSelected)
         assertTrue("Remove the Off mode from my buds" in a.texts())
-        shot(a, "2-off")
         a.tap("Ambient"); until("ambient") { Hub.ui.buds?.noise == Noise.AMBIENT }
         a.tap("Remove the Off mode from my buds"); until("removed") { Hub.ui.buds?.ourOff == null }
         assertTrue(Slot.parse(f.slots[3])!!.isEmpty)
@@ -105,8 +103,8 @@ class AppTest {
     @Test fun modelWithoutSwitchHasNoFakeOff() {
         val f = FakeBuds.qcEarbuds2(); with(f, "Bose QC Earbuds II")
         val a = open()
-        assertTrue(a.texts().any { "no true Off" in it })
-        assertFalse(a.views().first { it.contentDescription == "Off" }.isEnabled)
+        assertTrue(a.texts().any { "ignore a real ANC off" in it })
+        assertTrue(a.views().none { it.contentDescription == "Off" && (it as? ViewGroup)?.childCount == 2 })
         assertFalse("Start with ANC off" in a.texts())
         shot(a, "3-no-switch")
     }
@@ -145,26 +143,26 @@ class AppTest {
     }
 
     @Test fun checkScreenIsReadyToSend() {
-        val f = FakeBuds.scotty(); f.userMode(4, "Bertos", 4); with(f)
+        val f = FakeBuds.scotty(); f.userMode(4, "Myown", 4); with(f)
         val a = Robolectric.buildActivity(CheckActivity::class.java).setup().get()
-        until("report", 15000) { a.texts().any { "Off way: MODE" in it } }
+        until("report", 15000) { a.texts().any { "Off way: NONE" in it } }
         a.tap("Copy")
         val clip = app.getSystemService(ClipboardManager::class.java)!!.primaryClip!!.getItemAt(0).text.toString()
-        assertTrue(clip, "firmware 4.9.32" in clip); assertFalse("Bertos" in clip)
+        assertTrue(clip, "firmware 4.9.32" in clip); assertFalse("Myown" in clip)
         shot(a, "6-check")
         System.getProperty("shots")?.let { File(it, "report.txt").writeText(clip) }
     }
 
     @Test fun tileSwitchesBothWays() {
-        val f = FakeBuds.scotty(); f.slots[3] = f.record(3, 0, "Off", true, 0, 0, 0); f.mode = 1; with(f)
-        Hub.prefs(app).edit().putString("lastNoise", "AMBIENT").apply()
+        val f = FakeBuds.newerScotty(); f.slots[3] = f.record(3, 0, "Off", true, 0, 0, 0); f.mode = 1; with(f)
+        Hub.prefs(app).edit().putString("lastNoise", "AMBIENT").putString("quietest", "OFF").apply()
         val t = Robolectric.buildService(OffTile::class.java).create().get()
         t.onClick(); until("off") { f.mode == 3 && t.qsTile.state == Tile.STATE_ACTIVE }
         t.onClick(); until("back to ambient") { f.mode == 1 && t.qsTile.state == Tile.STATE_INACTIVE }
     }
 
     @Test fun startsWithAncOffWhenAsked() {
-        val f = FakeBuds.scotty(); f.slots[3] = f.record(3, 0, "Off", true, 0, 0, 0); with(f)
+        val f = FakeBuds.newerScotty(); f.slots[3] = f.record(3, 0, "Off", true, 0, 0, 0); with(f)
         val d = app.getSystemService(BluetoothManager::class.java)!!.adapter.getRemoteDevice("00:11:22:33:44:55")
         val connected = Intent(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             .putExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_CONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, d)
@@ -186,5 +184,51 @@ class AppTest {
         assertTrue("Control de ruido" in a.texts())
         shot(a, "7-spanish")
         assertNull(ShadowToast.getLatestToast())
+    }
+
+    @Test fun firstGenHalfway() {
+        val f = FakeBuds.scotty(); with(f)
+        val a = open()
+        assertTrue(a.texts().any { "ignore a real ANC off" in it }); assertFalse("Start with ANC off" in a.texts())
+        shot(a, "1-connected")
+        a.tap("Halfway")
+        until("question") { ShadowAlertDialog.getLatestDialog() != null && Hub.ui.pending == null }
+        assertTrue(f.received.none { it.op == Op.SETGET && it.addr == A.MODE_CONFIG })
+        (ShadowAlertDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        until("halfway") { Hub.ui.buds?.noise == Noise.HALF && Hub.ui.canLevel && Hub.ui.pending == null }
+        until("level") { a.views().any { it.contentDescription == "Noise cancelling level, 5" } }
+        assertTrue(a.texts().any { "Not a real Off" in it })
+        shot(a, "2-halfway")
+
+        val t = Robolectric.buildService(OffTile::class.java).create().get()
+        t.onClick(); until("back") { f.mode == 0 && t.qsTile.state == Tile.STATE_INACTIVE }
+        t.onClick(); until("halfway again") { f.mode == 3 && t.qsTile.state == Tile.STATE_ACTIVE }
+        assertEquals("Halfway ANC", t.qsTile.label.toString())
+        a.tap("Remove the halfway mode from my buds"); until("removed") { Hub.ui.buds?.ourHalf == null }
+        assertTrue(Slot.parse(f.slots[3])!!.isEmpty)
+    }
+
+    @Test fun oddAnswersNeverCloseTheApp() {
+        val r = java.util.Random(3)
+        repeat(12) {
+            with(FakeBuds(firmware = if (it % 2 == 0) "4.9.32" else "4.10", garble = { a -> if (a.addr == A.PRODUCT || r.nextInt(3) > 0) a else Frame(a.addr, a.op, IntArray(r.nextInt(60)) { r.nextInt(256) }) }))
+            val a = Robolectric.buildActivity(MainActivity::class.java).setup()
+            until("settled", 30000) { Hub.ui.full || Hub.ui.status == Status.NO_ANSWER }
+            shadowOf(Looper.getMainLooper()).idle(); shot(a.get(), "z-odd"); a.pause().stop().destroy()
+        }
+    }
+
+    @Test fun crashesCanBeCopied() {
+        val text = Crash.describe(app, "main", IllegalStateException("no 04:52:C7:AA:BB:CC", RuntimeException("why")))
+        assertTrue(text, "Offbeat 0." in text && "IllegalStateException" in text && "why" in text); assertFalse("AA:BB" in text)
+        File(app.filesDir, "crash.txt").writeText(text)
+        val m = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        assertTrue(m.isFinishing)
+        assertEquals(CrashActivity::class.java.name, shadowOf(m).nextStartedActivity.component!!.className)
+        val a = Robolectric.buildActivity(CrashActivity::class.java).setup().get()
+        shot(a, "8-crash")
+        a.tap("Copy")
+        assertEquals(text, app.getSystemService(ClipboardManager::class.java)!!.primaryClip!!.getItemAt(0).text.toString())
+        assertNull("shown once", Crash.last(app))
     }
 }

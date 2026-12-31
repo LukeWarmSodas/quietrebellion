@@ -9,9 +9,10 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import app.offbeat.bmap.Buds
+import app.offbeat.bmap.BudsException
 import app.offbeat.bmap.BudsState
 import app.offbeat.bmap.Frame
-import app.offbeat.bmap.NeedsOffMode
+import app.offbeat.bmap.NeedsMode
 import app.offbeat.bmap.NoFreeSlot
 import app.offbeat.bmap.Noise
 import app.offbeat.bmap.NotConfirmed
@@ -40,7 +41,7 @@ object Hub {
     interface Listener {
         fun onUi(ui: Ui)
         fun onProblem(p: Problem, detail: String) {}
-        fun onNeedsOffMode(slot: Int, unsure: Boolean) {}
+        fun onNeedsMode(kind: Noise, slot: Int, unsure: Boolean) {}
     }
 
     /** Swapped for pretend buds in tests. */
@@ -99,7 +100,7 @@ object Hub {
 
     private fun publish(next: Ui) {
         ui = next
-        next.buds?.let { prefs(context).edit().putString("lastNoise", it.noise.name).apply() }
+        next.buds?.let { prefs(context).edit().putString("lastNoise", it.noise.name).putString("quietest", it.quietest?.name).apply() }
         main.post { listeners.toList().forEach { it.onUi(ui) } }
     }
 
@@ -119,7 +120,12 @@ object Hub {
     private fun connectNow(): Buds? {
         buds?.let { if (it.isOpen) return it }
         buds = null
-        val (status, found) = finder.find()
+        val (status, found) = try {
+            finder.find()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "find", e)
+            Status.NOT_CONNECTED to null
+        }
         if (found == null) {
             publish(Ui(status))
             return null
@@ -128,7 +134,14 @@ object Hub {
         var self: Buds? = null
         return try {
             val b = found.open(
-                { f -> self?.let { if (it.onPush(f)) refresh(it) } },
+                { f ->
+                    // Runs on the reader. A push in a layout nobody has seen is skipped, not fatal.
+                    try {
+                        self?.let { if (it.onPush(f)) refresh(it) }
+                    } catch (e: RuntimeException) {
+                        Log.w(TAG, "push $f", e)
+                    }
+                },
                 { self?.let(::lost) },
             )
             self = b
@@ -170,8 +183,8 @@ object Hub {
             try {
                 block(b)
                 ok = true
-            } catch (e: NeedsOffMode) {
-                main.post { listeners.toList().forEach { it.onNeedsOffMode(e.slot, e.unsure) } }
+            } catch (e: NeedsMode) {
+                main.post { listeners.toList().forEach { it.onNeedsMode(e.kind, e.slot, e.unsure) } }
             } catch (_: NoFreeSlot) {
                 problem(Problem.NO_FREE_SLOT, "")
             } catch (e: NotConfirmed) {
@@ -187,6 +200,14 @@ object Hub {
 
     fun setNoise(n: Noise, mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) =
         change(n, done) { it.setNoise(n, mayCreate) }
+
+    /** Off, or halfway on buds without a real Off. For the tile and the automatic start. */
+    fun setQuietest(done: (Boolean) -> Unit) = change(done = done) { it.setNoise(it.state.quietest ?: throw BudsException("no quiet mode")) }
+
+    /** Whether that is on, as far as the last connection knew. */
+    fun isQuietest(c: Context): Boolean = prefs(c).getString("lastNoise", null).let { it != null && it == prefs(c).getString("quietest", "OFF") }
+
+    fun isHalfway(c: Context): Boolean = prefs(c).getString("quietest", null) == Noise.HALF.name
 
     /** The check screen's text, or null when the buds can't be reached. */
     fun report(done: (String?) -> Unit) = worker.execute {

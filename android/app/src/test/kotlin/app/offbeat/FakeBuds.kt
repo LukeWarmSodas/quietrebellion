@@ -23,6 +23,9 @@ class FakeBuds(
     /** 1st gen buds report byte 4 as 0 for every slot. */
     val inUseByte: Boolean = false,
     val chop: Int = 0,
+    val firmware: String = "4.9.32+gde62a9b",
+    /** Changes an answer before it goes out, for layouts nobody has seen. */
+    val garble: (Frame) -> Frame = { it },
 ) {
     private val toApp = PipedOutputStream()
     private val fromApp = PipedOutputStream()
@@ -70,7 +73,7 @@ class FakeBuds(
     }.apply { isDaemon = true; start() }
 
     fun send(f: Frame) = synchronized(toApp) {
-        val e = f.encode()
+        val e = garble(f).encode()
         if (chop > 0) e.toList().chunked(chop).forEach { toApp.write(it.toByteArray()); toApp.flush() }
         else { toApp.write(e); toApp.flush() }
     }
@@ -86,7 +89,7 @@ class FakeBuds(
         val key = a.block to a.function
         when {
             a == A.PRODUCT -> status(a, product shr 8, product and 255, 1)
-            a == A.FIRMWARE -> status(a, *"4.9.32+gde62a9b".map { it.code }.toIntArray())
+            a == A.FIRMWARE -> status(a, *firmware.map { it.code }.toIntArray())
             a == A.MODEL_NAME -> status(a, *"Bose QC Ultra Earbuds".map { it.code }.toIntArray())
             a == A.BLOCKS -> status(a, 0x87, 0xCC, 0x23, 0xFF)
             a == A.BATTERY -> status(a, 80, 255, 255, 1, 90, 255, 255, 2, 80, 255, 255, 4, 60, 255, 255, 3)
@@ -164,6 +167,9 @@ class FakeBuds(
 
     companion object {
         fun scotty(chop: Int = 0) = FakeBuds(chop = chop)
+
+        /** 1st gen on a firmware nobody has tried Off on yet. */
+        fun newerScotty() = FakeBuds(firmware = "4.10.1+g0000000")
         fun edith() = FakeBuds(0x4062, 48, 4, 7, 0x7F, hasLive = true, inUseByte = true)
         fun qcEarbuds2() = FakeBuds(0x4064, 44, 2, 2, 0x11)
     }

@@ -11,6 +11,7 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
     <application
+        android:name="app.offbeat.App"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -37,6 +38,13 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="false"
             android:label="@string/check_title" />
+
+        <!-- In its own process, so it can still open when the app has died. -->
+        <activity
+            android:name="app.offbeat.CrashActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:process=":crash" />
 
         <service
             android:name="app.offbeat.OffTile"

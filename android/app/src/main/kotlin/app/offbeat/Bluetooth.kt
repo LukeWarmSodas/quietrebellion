@@ -26,7 +26,9 @@ object Bluetooth {
     /** Paired Bose devices. LE Audio adds a second "LE-..." entry that has no control channel, so it goes last. */
     fun paired(adapter: BluetoothAdapter): List<BluetoothDevice> = adapter.bondedDevices.orEmpty()
         .filter(::looksLikeBose)
-        .sortedWith(compareBy({ !isConnected(it) }, { it.type == BluetoothDevice.DEVICE_TYPE_LE }, { it.name.orEmpty() }))
+        .sortedBy { it.name.orEmpty() }
+        .sortedBy { it.type == BluetoothDevice.DEVICE_TYPE_LE }
+        .sortedBy { !isConnected(it) }
 
     /** Every paired audio device, for buds that were renamed. */
     fun pairedAudio(adapter: BluetoothAdapter): List<BluetoothDevice> = adapter.bondedDevices.orEmpty()

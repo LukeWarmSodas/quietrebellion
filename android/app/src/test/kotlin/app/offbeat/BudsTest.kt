@@ -46,11 +46,11 @@ class BudsTest {
         assertEquals("0300004f6666" + "00".repeat(34), Frame(A.MODE_CONFIG, Op.SETGET, off).hex())
     }
 
-    @Test fun firstGenOffIsASavedModeAndAsksFirst() {
-        val f = FakeBuds.scotty(); val b = open(f)
+    @Test fun newerFirstGenOffIsASavedModeAndAsksFirst() {
+        val f = FakeBuds.newerScotty(); val b = open(f)
         assertEquals(OffWay.MODE, b.state.offWay)
         assertEquals(Noise.ANC, b.state.noise)
-        val ask = assertThrows(NeedsOffMode::class.java) { b.setNoise(Noise.OFF) }
+        val ask = assertThrows(NeedsMode::class.java) { b.setNoise(Noise.OFF) }
         assertEquals(3, ask.slot)
         assertTrue("nothing is written before the yes", f.writes().isEmpty())
 
@@ -64,7 +64,7 @@ class BudsTest {
     }
 
     @Test fun offIsFoundAgainAfterReconnecting() {
-        val f = FakeBuds.scotty(); f.slots[5] = f.record(5, 0, "Off", true, 0, 0, 0)
+        val f = FakeBuds.newerScotty(); f.slots[5] = f.record(5, 0, "Off", true, 0, 0, 0)
         val b = open(f)
         assertEquals(5, b.state.ourOff!!.index)
         b.setNoise(Noise.OFF)
@@ -72,33 +72,33 @@ class BudsTest {
     }
 
     @Test fun neverTouchesTheUsersModes() {
-        val f = FakeBuds.scotty(); f.userMode(3, "Focus", 4); f.userMode(4, "Gym", 6, id = 0)
+        val f = FakeBuds.newerScotty(); f.userMode(3, "Focus", 4); f.userMode(4, "Gym", 6, id = 0)
         val before = listOf(3, 4).map { f.slots[it].toList() }
         val b = open(f)
         b.setNoise(Noise.OFF, mayCreate = true)
         assertEquals(5, f.mode)
-        b.removeOff()
+        b.remove(Noise.OFF)
         assertEquals(before, listOf(3, 4).map { f.slots[it].toList() })
         assertTrue(b.state.slots[5].isEmpty)
         assertEquals(Noise.ANC, b.state.noise)
 
         for (i in 3..9) f.userMode(i, "Mine$i", 5)
-        val full = open(FakeBuds.scotty().also { n -> for (i in 3..9) n.userMode(i, "Mine$i", 5) })
+        val full = open(FakeBuds.newerScotty().also { n -> for (i in 3..9) n.userMode(i, "Mine$i", 5) })
         assertThrows(NoFreeSlot::class.java) { full.setNoise(Noise.OFF, mayCreate = true) }
     }
 
     @Test fun slotFilledMeanwhileIsLeftAlone() {
-        val f = FakeBuds.scotty(); val b = open(f)
+        val f = FakeBuds.newerScotty(); val b = open(f)
         f.userMode(3, "Focus", 4)
-        assertThrows(NeedsOffMode::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
+        assertThrows(NeedsMode::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
         assertTrue(f.writes().isEmpty())
         assertEquals(4, b.state.freeSlot!!.index)
     }
 
     @Test fun noFakeOffWhenTheBudsKeepAncOn() {
-        val f = FakeBuds(ignoresAnc = true, capsFlags = 0x17); val b = open(f)
+        val f = FakeBuds(firmware = "4.10.1", ignoresAnc = true, capsFlags = 0x17); val b = open(f)
         assertEquals(OffWay.MODE_UNSURE, b.state.offWay)
-        assertTrue(assertThrows(NeedsOffMode::class.java) { b.setNoise(Noise.OFF) }.unsure)
+        assertTrue(assertThrows(NeedsMode::class.java) { b.setNoise(Noise.OFF) }.unsure)
         assertThrows(NotConfirmed::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
         assertEquals("the try is cleaned up", "None", Slot.parse(f.slots[3])!!.name)
         assertEquals(Noise.ANC, b.state.noise); assertEquals(0, f.mode)
@@ -181,7 +181,7 @@ class BudsTest {
         val r = b.report("0.1", "test")
         assertTrue(f.writes().isEmpty())
         assertTrue(r, "[31.10]: ERROR FunctionNotSupported (04)" in r)
-        assertTrue(r, "\"Quiet\"" in r && "(48 bytes)" in r && "Off way: MODE" in r)
+        assertTrue(r, "\"Quiet\"" in r && "(48 bytes)" in r && "Off way: NONE" in r)
         assertFalse("Bertos" in r)
         assertTrue(r, r.lines().any { it.startsWith("[1.9]: ") && " | " in it })
     }
@@ -195,5 +195,55 @@ class BudsTest {
         while (!closed && System.currentTimeMillis() < end) Thread.sleep(5)
         assertTrue(closed); assertFalse(b.isOpen)
         assertThrows(BudsException::class.java) { b.setNoise(Noise.ANC) }
+    }
+
+    @Test fun firstGenGetsHalfwayInsteadOfAnOffItIgnores() {
+        val f = FakeBuds.scotty(); f.userMode(3, "Focus", 4); val b = open(f)
+        assertEquals(OffWay.NONE, b.state.offWay); assertEquals(Noise.HALF, b.state.quietest)
+        assertThrows(BudsException::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
+        val ask = assertThrows(NeedsMode::class.java) { b.setNoise(Noise.HALF) }
+        assertEquals(Noise.HALF to 4, ask.kind to ask.slot)
+        assertTrue(f.writes().isEmpty())
+
+        assertEquals(Noise.HALF, b.setNoise(Noise.HALF, mayCreate = true).noise)
+        val s = Slot.parse(f.slots[4])!!
+        assertEquals(listOf(5, 0, 0, 1), listOf(s.level, s.spatial, s.wind, s.anc))
+        assertTrue(b.canSetLevel)
+        b.setLevel(3)
+        assertEquals(7, f.slots[4][42]); assertEquals(Noise.HALF, b.state.noise)
+        // The level they found is kept when they come back to it.
+        b.setNoise(Noise.ANC); b.setNoise(Noise.HALF); assertEquals(7, f.slots[4][42])
+
+        b.remove(Noise.HALF)
+        assertTrue(b.state.slots[4].isEmpty); assertEquals("Focus", Slot.parse(f.slots[3])!!.name)
+        assertEquals(Noise.ANC, b.state.noise)
+    }
+
+    @Test fun leftoverOffIsNotShownAsOff() {
+        val f = FakeBuds.scotty(); f.slots[3] = f.record(3, 0, "Off", true, 0, 0, 0); f.mode = 3
+        val b = open(f)
+        assertEquals(Noise.OTHER, b.state.noise)
+        b.setNoise(Noise.HALF, mayCreate = true)
+        assertEquals("another empty slot is used", 4, f.mode)
+        b.remove(Noise.OFF)
+        assertTrue(b.state.slots[3].isEmpty); assertNotNull(b.state.ourHalf)
+    }
+
+    @Test fun offComesBackOnlyWithANewerFirmware() {
+        val m = Models.SCOTTY
+        assertTrue(listOf("", "4.9.32", "4.9.32+gde62a9b", "4.9.5", "3.99", "4.9").all(m::ignoresOff))
+        assertTrue(listOf("4.9.33", "4.10.0+g1", "5.0").none(m::ignoresOff))
+        assertFalse(Models.EDITH.ignoresOff("1.0"))
+    }
+
+    @Test fun oddAnswersNeverBreakIt() {
+        val r = java.util.Random(7)
+        repeat(6) {
+            val f = FakeBuds(firmware = "4.10.1", garble = { a -> if (a.addr == A.PRODUCT || r.nextInt(3) > 0) a else Frame(a.addr, a.op, IntArray(r.nextInt(60)) { r.nextInt(256) }) })
+            val b = Buds(Session(f.link)); b.hello(); b.loadNoise(); b.loadRest()
+            b.state.run { noise; offWay; quietest; spatialNow; shortcuts.forEach { it.actions }; eq.forEach { assertTrue(it.min < it.max) } }
+            for (a in listOf(A.MODE, A.LIVE, A.CNC, A.BATTERY, A.SPATIAL, A.MODE_CONFIG, A.EQ, A.BUTTONS)) b.onPush(Frame(a, Op.STATUS, IntArray(r.nextInt(60)) { r.nextInt(256) }))
+            b.close()
+        }
     }
 }
