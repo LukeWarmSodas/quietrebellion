@@ -95,7 +95,7 @@ class MainActivity : Activity(), Hub.Listener {
         val s = ui.buds
         val next: Any = if (ui.status != Status.READY || s == null) listOf(ui.status, ui.name)
         else listOf(
-            ui.name, ui.full, s.offWay, s.quietest, s.slots.map { Triple(it.index, it.isEmpty, it.name) }, ui.canLevel, s.spatialNow != null, s.eq.size,
+            ui.name, ui.full, s.battery?.case != null, s.offWay, s.quietest, s.slots.map { Triple(it.index, it.isEmpty, it.name) }, ui.canLevel, s.spatialNow != null, s.eq.size,
             s.toggles.keys, s.shortcuts.map { it.button }, s.multipoint?.canSwitch, s.selfVoice != null, s.favorites != null, s.firmware,
         )
         if (next != shape) {
@@ -192,7 +192,9 @@ class MainActivity : Activity(), Hub.Listener {
         val case = Ring(kit, getString(R.string.case_))
         val one = s.battery?.let { it.left == null && it.right == null && it.case == null } == true
         section(kit.row().apply {
-            if (one) addView(left, kit.share()) else listOf(left, right, case).forEach { addView(it, kit.share()) }
+            // 1st gen buds never mention the case, so there is no ring that could only show a dash.
+            val rings = if (one) listOf(left) else listOfNotNull(left, right, case.takeIf { s.battery?.case != null })
+            rings.forEach { addView(it, kit.share()) }
         })
         val alone = kit.text("", 13f, kit.look.accent).apply { gravity = Gravity.CENTER }
         root.addView(alone, kit.wide(top = 8))
@@ -313,7 +315,7 @@ class MainActivity : Activity(), Hub.Listener {
                 save("sleepLevel", it)
                 if (Sleep.running) Hub.setSleepLevel()
             }
-            level.set(prefs.getInt("sleepLevel", 5))
+            level.set(prefs.getInt("sleepLevel", Hub.SLEEP_LEVEL))
             card.addView(level, kit.wide(top = if (Sleep.running) 16 else 6))
         }
         val kinds = listOf(null) + Sound.entries

@@ -190,6 +190,7 @@ class AppTest {
         val f = FakeBuds.scotty(); with(f)
         val a = open()
         assertTrue(a.texts().any { "ignore a real ANC off" in it }); assertTrue("Leave as is" in a.texts())
+        assertTrue(a.views().any { it is Ring && it.contentDescription.startsWith("Left") }); assertTrue("no ring that can only show a dash", a.views().none { it is Ring && it.contentDescription.startsWith("Case") })
         shot(a, "1-connected")
         a.tap("Halfway")
         until("question") { ShadowAlertDialog.getLatestDialog() != null && Hub.ui.pending == null }
@@ -270,6 +271,7 @@ class AppTest {
         later(20); assertEquals(0, volume()); assertNotNull("asked for the focus instead", shadowOf(audio).lastAudioFocusRequest)
         shadowOf(audio).setIsMusicActive(false); later(6)
         assertEquals(10, volume()); assertFalse(Sleep.running); assertTrue(shadowOf(c.get()).isStoppedBySelf)
+        assertTrue("the equalizer is theirs", f.received.none { it.addr == A.EQ && it.op != Op.GET }); assertEquals(listOf(10, 10, 10), f.eq.toList())
         c.destroy()
     }
 

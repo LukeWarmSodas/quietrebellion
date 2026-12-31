@@ -16,7 +16,7 @@ Bose app, no account, and no internet permission, so nothing can leave the phone
 - Home screen widget, app shortcuts, a second tile for Sleep, and a low battery warning
 - Modes and starred modes, immersive audio, equalizer
 - Hold shortcuts, touch controls, in-ear detection
-- Two devices at once, own voice on calls, battery of each bud and the case
+- Two devices at once, own voice on calls, battery of each bud, and the case on buds that report it (1st gen Ultra Earbuds don't seem to)
 - **Bud check**: reads what your buds support and gives you text to copy, without serial numbers,
   Bluetooth addresses or mode names you typed
 

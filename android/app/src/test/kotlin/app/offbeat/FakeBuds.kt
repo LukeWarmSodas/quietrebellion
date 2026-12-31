@@ -52,7 +52,7 @@ class FakeBuds(
     private var step = 0
     val live = intArrayOf(0, 0, 0, 0, 1)
     var spatial = 0
-    val eq = intArrayOf(0, 0, 0)
+    val eq = intArrayOf(10, 10, 10)
     var cncOn = cncFlags and 1
     var favorites = 0b111
     val settings = mutableMapOf(1 to 16 to intArrayOf(0x0F, 0x07), 1 to 34 to intArrayOf(1), 1 to 11 to intArrayOf(1, 2, 15), 1 to 10 to intArrayOf(7), 31 to 5 to intArrayOf(0))
@@ -101,6 +101,7 @@ class FakeBuds(
             a == A.MODEL_NAME -> status(a, *"Bose QC Ultra Earbuds".map { it.code }.toIntArray())
             a == A.BLOCKS -> status(a, 0x87, 0xCC, 0x23, 0xFF)
             a == A.BATTERY && rightOnly -> status(a, 90, 255, 255, 1, 90, 255, 255, 4)
+            a == A.BATTERY && noAncByte -> status(a, 100, 255, 255, 1, 100, 255, 255, 2, 100, 255, 255, 4)
             a == A.BATTERY -> status(a, 80, 255, 255, 1, 90, 255, 255, 2, 80, 255, 255, 4, 60, 255, 255, 3)
             a == A.NOTIFY -> status(a, p[1], p[2], p[3], p[4])
             a == A.CNC && f.op == Op.GET -> status(a, 11, if (hasLive) live[0] else step, cncFlags and 2 or cncOn)

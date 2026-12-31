@@ -41,6 +41,7 @@ data class Ui(
 @SuppressLint("StaticFieldLeak") // application context only
 object Hub {
     const val QUIETEST = "quietest"
+    const val SLEEP_LEVEL = 2
 
     interface Listener {
         fun onUi(ui: Ui)
@@ -219,7 +220,7 @@ object Hub {
         if (n == Noise.HALF) b.quietAt(prefs(context).getInt("halfLevel", 5), mayCreate) else b.setNoise(n, mayCreate)
     }
 
-    fun setSleepLevel(mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) = change(done = done) { it.quietAt(prefs(context).getInt("sleepLevel", 5), mayCreate) }
+    fun setSleepLevel(mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) = change(done = done) { it.quietAt(prefs(context).getInt("sleepLevel", SLEEP_LEVEL), mayCreate) }
 
     /** What to switch to when the buds connect: nothing, a [Noise] name, or "slot N" for a mode of the user's own. */
     fun startMode(c: Context): String? = prefs(c).run { getString("startMode", null) ?: if (getBoolean("autoOff", false)) QUIETEST else null }?.takeIf { it != "none" }

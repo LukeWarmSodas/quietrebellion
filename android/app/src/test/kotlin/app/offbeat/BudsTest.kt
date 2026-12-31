@@ -139,7 +139,7 @@ class BudsTest {
     @Test fun otherSettings() {
         val f = FakeBuds(chop = 3); val b = open(f)
         b.setEq(0, -4); b.setEq(2, 25)
-        assertEquals(listOf(-4, 0, 10), f.eq.toList()); assertEquals(listOf(-4, 0, 10), b.state.eq.map { it.value })
+        assertEquals(listOf(-4, 10, 10), f.eq.toList()); assertEquals(listOf(-4, 10, 10), b.state.eq.map { it.value })
         b.setMultipoint(false); assertEquals(6, f.settings[1 to 10]!![0]); assertFalse(b.state.multipoint!!.on)
         b.setSelfVoice(0); assertEquals(listOf(1, 0, 15), f.settings[1 to 11]!!.toList())
         assertEquals(setOf(Toggle.TOUCH, Toggle.AUTO_PAUSE, Toggle.AUTO_ANSWER, Toggle.AUTO_AWARE, Toggle.REMEMBER_MODE), b.state.toggles.keys)
