@@ -299,7 +299,7 @@ class MainActivity : Activity(), Hub.Listener {
         val prefs = Hub.prefs(this)
         fun save(key: String, v: Int) = prefs.edit().putInt(key, v).apply()
         if (Sleep.running) {
-            card.addView(Pup(this, kit), kit.wide(top = 8))
+            card.addView(Pup(this, kit) { Pal.show(this) }, kit.wide(top = 8))
             card.addView(kit.text(Sleep.status(this).orEmpty(), 15f, bold = true).apply { gravity = Gravity.CENTER }, kit.wide(top = 8))
             card.addView(kit.row().apply {
                 addView(kit.button(getString(R.string.sleep_more)) { Sleep.more() }, kit.share())

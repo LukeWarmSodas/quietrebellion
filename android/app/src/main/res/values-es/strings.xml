@@ -146,4 +146,5 @@
     <string name="auto_running">Cambiando tus audífonos</string>
     <string name="auto_channel">Cambio de modos</string>
     <string name="sleep_level">Nivel de ANC para dormir</string>
+    <string name="pal">Un perrito muy bueno</string>
 </resources>

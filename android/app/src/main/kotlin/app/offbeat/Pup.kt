@@ -1,18 +1,30 @@
 package app.offbeat
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Dialog
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
+import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.sin
 
 /** A chihuahua that naps while sleep mode is on. */
 @SuppressLint("ViewConstructor")
-class Pup(c: Context, private val kit: Kit) : View(c) {
+class Pup(c: Context, private val kit: Kit, private val onFive: () -> Unit = {}) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val coat = 0xFFD9A066.toInt()
     private val shade = 0xFFB97F48.toInt()
@@ -21,7 +33,25 @@ class Pup(c: Context, private val kit: Kit) : View(c) {
     private val ink = 0xFF3A2216.toInt()
     private val path = Path()
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    private var taps = 0
+    private var lastTap = 0L
+    private var heartsAt = 0L
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        // Five quick pats and the pup shows its hearts, and a photo if this build has one.
+        onTap {
+            val now = SystemClock.uptimeMillis()
+            taps = if (now - lastTap < 1500) taps + 1 else 1
+            lastTap = now
+            if (taps == 5) {
+                taps = 0
+                heartsAt = now
+                invalidate()
+                onFive()
+            }
+        }
+    }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), kit.dp(132))
 
@@ -108,12 +138,31 @@ class Pup(c: Context, private val kit: Kit) : View(c) {
             val alpha = (sin(k * PI) * 210).toInt()
             c.line(kit.look.text and 0xFFFFFF or (alpha shl 24), 2f) { moveTo(x, y); lineTo(x + size, y); lineTo(x, y + size); lineTo(x + size, y + size) }
         }
+        hearts(c)
         c.restore()
         if (isShown && animate) postInvalidateDelayed(66)
     }
 
     /** Off when the user switched animations off, and for still pictures. */
     private val animate = android.animation.ValueAnimator.areAnimatorsEnabled()
+
+    private fun hearts(c: Canvas) {
+        val age = (SystemClock.uptimeMillis() - heartsAt) / 2600f
+        if (heartsAt == 0L || age >= 1f || !animate) return
+        for (i in 0..6) {
+            val k = (age * 1.35f - i * 0.05f).coerceIn(0f, 1f)
+            if (k <= 0f || k >= 1f) continue
+            val r = 4f + (i % 3) * 1.6f
+            val x = 26f + i * 23f + 5f * sin(k * 6f + i)
+            val y = 92f - 82f * k
+            c.fill(pink and 0xFFFFFF or ((sin(k * PI) * 255).toInt() shl 24)) {
+                moveTo(x, y + r)
+                cubicTo(x - 2.1f * r, y - 0.3f * r, x - 0.9f * r, y - 1.7f * r, x, y - 0.6f * r)
+                cubicTo(x + 0.9f * r, y - 1.7f * r, x + 2.1f * r, y - 0.3f * r, x, y + r)
+                close()
+            }
+        }
+    }
 
     /** One of those enormous ears. [lean] turns it around its base. */
     private fun ear(c: Canvas, x: Float, y: Float, lean: Float) {
@@ -122,5 +171,46 @@ class Pup(c: Context, private val kit: Kit) : View(c) {
         c.fill(coat) { moveTo(x - 15f, y + 5f); cubicTo(x - 20f, y - 22f, x - 8f, y - 42f, x, y - 48f); cubicTo(x + 9f, y - 41f, x + 20f, y - 20f, x + 15f, y + 5f); close() }
         c.fill(pink) { moveTo(x - 8.5f, y + 2f); cubicTo(x - 12f, y - 18f, x - 5f, y - 31f, x, y - 37f); cubicTo(x + 6f, y - 31f, x + 12f, y - 17f, x + 8.5f, y + 2f); close() }
         c.restore()
+    }
+}
+
+/**
+ * The photo behind the pup. It is not in the repository: whoever builds the app can put their own at
+ * app/src/main/assets/pal.jpg, which git ignores. Without one, the pup only shows its hearts.
+ */
+object Pal {
+    fun photo(c: Context): Bitmap? = try {
+        c.assets.open("pal.jpg").use(BitmapFactory::decodeStream)
+    } catch (_: IOException) {
+        null
+    }
+
+    fun show(a: Activity): Boolean {
+        val photo = photo(a) ?: return false
+        val round = 24 * a.resources.displayMetrics.density
+        val picture = ImageView(a).apply {
+            setImageBitmap(photo)
+            adjustViewBounds = true
+            contentDescription = a.getString(R.string.pal)
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, round)
+            }
+        }
+        Dialog(a, android.R.style.Theme_Translucent_NoTitleBar).apply {
+            val edge = (20 * a.resources.displayMetrics.density).toInt()
+            setContentView(FrameLayout(a).apply {
+                setPadding(edge, edge, edge, edge)
+                addView(picture, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                onTap { dismiss() }
+            })
+            window?.apply { addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.8f); setLayout(-1, -1) }
+            show()
+        }
+        picture.apply {
+            scaleX = 0.6f; scaleY = 0.6f; alpha = 0f
+            animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(350).setInterpolator(OvershootInterpolator(1.4f)).start()
+        }
+        return true
     }
 }

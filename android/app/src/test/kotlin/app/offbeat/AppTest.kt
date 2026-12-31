@@ -30,6 +30,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.Duration
@@ -78,9 +79,13 @@ class AppTest {
         val h = maxOf(content.measuredHeight, 2338)
         scroll.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         scroll.layout(0, 0, w, h)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        scroll.draw(Canvas(b))
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        draw(scroll, File(dir, "$name.png"))
+    }
+
+    private fun draw(v: View, to: File) {
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        to.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun offOnNewerFirmwareAsksThenWorks() {
@@ -317,6 +322,16 @@ class AppTest {
         until("sleep level") { f.mode == 3 && f.slots[3][42] == 7 && Hub.ui.pending == null }
         assertTrue(a.texts().any { it.startsWith("Music fades out at") }); assertTrue(a.views().any { it is Pup })
         shot(a, "9-sleep")
+        val pup = a.views().first { it is Pup }
+        repeat(4) { pup.performClick() }; assertNull(ShadowDialog.getLatestDialog().takeIf { it !is AlertDialog })
+        pup.performClick(); val shown = ShadowDialog.getLatestDialog().takeIf { it !is AlertDialog && it.isShowing }
+        assertEquals("a photo only in builds that have one", Pal.photo(app) != null, shown != null)
+        later(1); shot(a, "11-hearts")
+        shown?.let { d ->
+            assertTrue("the photo is on screen", d.window!!.decorView.width > 0)
+            System.getProperty("shots")?.let { dir -> draw(d.window!!.decorView, File(dir, "12-pal.png")) }
+            d.dismiss()
+        }
         a.tap("Pink"); assertEquals("pink", Hub.prefs(app).getString("sound", null))
         c.withIntent(Intent().setAction("stop")).startCommand(0, 2); c.destroy()
         until("card") { "Start sleep" in a.texts() }
