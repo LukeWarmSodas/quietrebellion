@@ -32,4 +32,5 @@ for apk in old.apk new.apk; do
   step "home and back" a shell am start -n $pkg/.MainActivity
   echo "$apk bad=$bad"
 done
+bash sleep.sh || bad=1
 exit $bad
