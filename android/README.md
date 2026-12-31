@@ -1,118 +1,72 @@
-# Quiet Rebellion – Android App
+# Offbeat
 
-> ⚠️ **Pre-alpha.** Core features work on QC Ultra 2 (wolverine), but expect
-> rough edges: occasional disconnects, UI states not always in sync with the
-> headphone, no error recovery UI. The Python CLI is the stable reference
-> implementation — use this if you want a native Android UI and are OK
-> with filing bugs.
+An Android app for Bose earbuds that can switch noise cancelling completely off. No Bose app, no
+account, and no internet permission, so nothing can leave the phone on its own.
 
-Android companion app for Quiet Rebellion. Controls Bose QC Ultra Headphones (2nd Gen)
-directly over Bluetooth RFCOMM without the Bose app, without a cloud account,
-and without root.
+![Offbeat with ANC off, on newer buds, and the bud check](../docs/media/offbeat.png)
 
-## Features
+## What it does
 
-- Noise control level (ANC 0–10, inverted: 10=max ANC)
-- Spatial audio (Off / Room / Head)
-- Wind Block
-- 3-band EQ (Bass / Mid / Treble)
-- Sidetone
-- Multipoint connection + device switching with device names (via [4.5] DeviceInfo)
-- Listening mode selection (Quiet / Aware / Immersion / Cinema + custom slots)
-- Favorite modes (long-press a mode to toggle ★)
-- Auto Play/Pause (pause on ear removal)
-- Auto Answer calls
-- Device rename
-- Power Off
-- Enter Bluetooth Pairing Mode
-- **Now Playing** — shows streaming device name in status
-- **Foreground service** — connection stays alive when app is in background
-- **Persistent notification** with ANC toggle, mode cycling (favorites only), power off
-- **Themes** — Fresh & Clean (cyan) / Monochrome, each in Light + Dark; Material You on Android 12+; tap the tune icon in the toolbar to switch
+- **Off, ANC or Ambient**, in the app or from a quick settings tile
+- **Start with ANC off** each time the buds connect (off until you turn it on)
+- Modes and starred modes, immersive audio, equalizer
+- Hold shortcuts, touch controls, in-ear detection
+- Two devices at once, own voice on calls, battery of each bud and the case
+- **Bud check**: reads what your buds support and gives you text to copy, without serial numbers,
+  Bluetooth addresses or mode names you typed
 
+In English and Spanish, with four looks.
 
-## Requirements
+## How Off works
 
-- Android 8.0+ (API 26)
-- Bose QC Ultra Headphones (2nd Gen, codename `wolverine`, Product-ID `0x4082`)
-- Headphones already paired via Android Bluetooth settings
-- **JDK 17+** to build (AGP 8.7 requires JDK 17+, compileOptions target JVM 17)
+Bose's own Quiet and Aware modes both keep the noise cancelling hardware running. Offbeat asks the
+buds which switch they have, and never shows an Off that isn't one:
 
-## Build
+| Buds | Way to switch off | Tested |
+|---|---|---|
+| QC Ultra Earbuds, 1st gen (`0x4072`) | A saved mode named "Off" with its ANC byte at 0 | Reads known from real buds, **the write is not tried yet** |
+| QC Ultra Earbuds, 2nd gen (`0x4062`) and headphones, 2nd gen (`0x4082`) | ANC byte in the live settings `[31.10]` | Layout known from bosectl, not tried with this app |
+| NC Headphones 700 (`0x4024`) | Flag in `[1.5]` | Not tried with this app |
+| QC Earbuds, QC Earbuds II, QC45, QC Headphones | None, so Off is greyed out | |
 
-### Linux / macOS
+On 1st gen buds the app asks before it saves the "Off" mode. It goes in an empty slot, checks right
+before writing that the slot is still empty, and never replaces a mode you made. If the buds save it
+with ANC still on, it is removed again and the app says so. **Remove the Off mode from my buds**
+undoes it.
+
+Per-model facts are all in [`Models.kt`](app/src/main/kotlin/app/offbeat/bmap/Models.kt). The
+commands the app may send are listed in `Allowed` in
+[`Session.kt`](app/src/main/kotlin/app/offbeat/bmap/Session.kt). Firmware, pairing, factory reset and
+sign-in commands are not on it.
+
+## Using it
+
+1. Pair the buds in Android's Bluetooth settings, Android 8.0 or newer.
+2. Close the Bose app. Buds take one control connection at a time.
+3. Open Offbeat and allow Nearby devices.
+
+If something doesn't work, **Check what my buds support** at the bottom has the answers your buds
+gave, ready to copy.
+
+## Building
 
 ```bash
 cd android
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew testReleaseUnitTest assembleRelease
 ```
 
-### Windows
+Needs JDK 17 or newer and the Android SDK. The app uses only Android and the Kotlin standard library.
+The tests run the protocol and the real screens against simulated buds, no Bluetooth needed.
 
-```powershell
-cd android
-.\gradlew assembleDebug
-# APK: app\build\outputs\apk\debug\app-debug.apk
-```
+Release builds are signed with the keystore in `OFFBEAT_KEYSTORE` and `OFFBEAT_KEYSTORE_PASSWORD`,
+or a debug key without them. To publish from GitHub, add the repository secrets
+`OFFBEAT_KEYSTORE_BASE64` and `OFFBEAT_KEYSTORE_PASSWORD`, then run the **Android app** workflow with
+Publish ticked.
 
-> **JDK version:** Gradle will use the JDK on `PATH`. If the build fails with
-> _"Dependency requires at least JVM runtime version 11"_, set `JAVA_HOME` to a
-> JDK 17+ installation before running Gradle:
-> ```powershell
-> $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.6.7-hotspot"  # example
-> $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-> .\gradlew assembleDebug
-> ```
+## Credits
 
-### Deploy via ADB
+The BMAP protocol was worked out by [bosectl](https://github.com/aaronsb/bosectl), and the first
+Android app here by [Quiet Rebellion](https://github.com/MadEyez/quietrebellion), both MIT. What 1st
+gen buds answer comes from notes by [Perch](https://github.com/remon-nomer66/perch).
 
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Or open the `android/` folder in **Android Studio** and run directly on device
-(Studio manages its own bundled JDK).
-
-## How it connects
-
-Three strategies are tried in order, first success wins:
-
-1. **Reflection `createInsecureRfcommSocket(int)`** – goes through the
-   Android Bluetooth service, bypasses OEM SDP quirks. Works on most devices.
-2. **Native JNI `AF_BLUETOOTH` socket** – direct Linux kernel socket,
-   identical to the Python `socket.connect((mac, 2))` path.
-   Blocked by SELinux on unrooted devices → falls through to 3.
-3. **SDP fallback** (`createInsecureRfcommSocketToServiceRecord`) –
-   standard Android API; some OEM stacks resolve to the wrong channel.
-
-RFCOMM channel 2 is hardcoded (same as all other Quiet Rebellion implementations).
-See [`BluetoothTransport.kt`](app/src/main/kotlin/net/quietrebellion/BluetoothTransport.kt)
-for details and the inline comments on known ceilings.
-
-## Architecture
-
-```
-MainActivity ──► BoseService (ForegroundService)
-     │                │
-     └──► BoseConnection ──► BluetoothTransport ──► RFCOMM ch 2
-               │
-               └──► BmapProtocol / QcUltra2 (codec + device constants)
-```
-
-- **`BmapProtocol`** – packet encode/decode (port of `protocol.py` / `BmapProtocol.cs`)
-- **`QcUltra2`** – feature addresses, parsers, builders for the wolverine device
-- **`BoseConnection`** – typed high-level API (port of `connection.py` / `BoseConnection.cs`)
-- **`BluetoothTransport`** – RFCOMM socket with drain mode for multi-packet responses
-- **`QuietRebellionService`** – keeps connection alive in background, drives persistent notification## Permissions
-
-| Permission | Why |
-|---|---|
-| `BLUETOOTH` / `BLUETOOTH_ADMIN` | Classic BT socket (API ≤ 30 / OEM) |
-| `BLUETOOTH_CONNECT` | Runtime grant required on API 31+ |
-| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Keep service alive |
-| `POST_NOTIFICATIONS` | Persistent status notification |
-
-## License
-
-MIT – same as the parent project.
+Unofficial. Not made or endorsed by Bose.

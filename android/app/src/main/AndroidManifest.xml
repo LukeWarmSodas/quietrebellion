@@ -1,41 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Classic BT for RFCOMM (all API levels) -->
+    <!-- No internet permission: nothing here can leave the phone on its own. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <!-- BLUETOOTH_ADMIN: required on some OEM ROMs (e.g. MIUI) even on API 31+ for socket.connect() -->
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
-    <!-- API 31+ runtime permissions -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- For "Start with ANC off", which runs for a few seconds when the buds connect. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.QuietRebellion.Cyan.Light">
+        android:theme="@style/Offbeat">
+
         <activity
-            android:name=".MainActivity"
+            android:name="app.offbeat.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
 
+        <activity
+            android:name="app.offbeat.CheckActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:label="@string/check_title" />
+
         <service
-            android:name=".QuietRebellionService"
-            android:foregroundServiceType="connectedDevice"
-            android:exported="false" />
+            android:name="app.offbeat.OffTile"
+            android:exported="true"
+            android:icon="@drawable/ic_off"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
 
+        <!-- Exported because the Bluetooth system app is the sender. Only the system may send this action. -->
+        <receiver android:name="app.offbeat.AutoOffReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
+        <service
+            android:name="app.offbeat.AutoOffService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
-
 </manifest>

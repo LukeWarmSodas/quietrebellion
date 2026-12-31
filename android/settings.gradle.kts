@@ -12,6 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "quiet-rebellion-android"
+rootProject.name = "offbeat"
 include(":app")
 

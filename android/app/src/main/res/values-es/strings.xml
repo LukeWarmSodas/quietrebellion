@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on">Sí</string>
+    <string name="off_state">No</string>
+
+    <string name="st_permission">Offbeat necesita el permiso de Dispositivos cercanos para hablar con tus audífonos.</string>
+    <string name="st_bt_off">El Bluetooth está apagado.</string>
+    <string name="st_none">No hay audífonos Bose vinculados a este teléfono.</string>
+    <string name="st_not_connected">Sin conexión. Ponte los audífonos y vuelve a intentar.</string>
+    <string name="st_connecting">Conectando…</string>
+    <string name="st_ready">Conectado</string>
+    <string name="st_no_answer">Tus audífonos no respondieron. Cierra la app de Bose, puede estar usando la conexión, y vuelve a intentar.</string>
+    <string name="act_allow">Permitir</string>
+    <string name="act_bt">Ajustes de Bluetooth</string>
+    <string name="act_retry">Reintentar</string>
+    <string name="act_pick">Elegir mis audífonos</string>
+    <string name="your_buds">Tus audífonos</string>
+
+    <string name="left">Izquierdo</string>
+    <string name="right">Derecho</string>
+    <string name="case_">Estuche</string>
+    <string name="battery_a11y">Batería %1$s, %2$s</string>
+
+    <string name="noise">Control de ruido</string>
+    <string name="off">Apagado</string>
+    <string name="anc">ANC</string>
+    <string name="ambient">Ambiente</string>
+    <string name="off_none">Estos audífonos no indican que se pueda apagar el ANC, así que aquí no hay un apagado real.</string>
+    <string name="off_unsure">Estos audífonos no dejan claro si se puede apagar el ANC. Puedes probar una vez y ver.</string>
+    <string name="noise_other">Activo ahora: %1$s</string>
+    <string name="mode_custom">un ajuste personalizado</string>
+    <string name="level">Nivel de cancelación</string>
+    <string name="auto_off">Empezar con el ANC apagado</string>
+    <string name="auto_off_sub">Lo apaga cada vez que tus audífonos se conectan a este teléfono.</string>
+
+    <string name="need_title">¿Agregar un modo Off?</string>
+    <string name="need_text">Tus audífonos guardan el ANC dentro de los modos. Offbeat guardará uno llamado \"Off\" en el espacio vacío %1$d y lo activará. Tus modos quedan como están y puedes quitarlo cuando quieras.</string>
+    <string name="need_unsure">Tus audífonos no dejan claro si lo permiten. Si el ANC sigue activo, el modo se quita.</string>
+    <string name="need_yes">Agregar</string>
+    <string name="cancel">Cancelar</string>
+
+    <string name="p_no_slot">Los espacios para modos están llenos. Borra uno en la app de Bose para hacer lugar a Off.</string>
+    <string name="p_not_confirmed">Tus audífonos no guardaron ese cambio.</string>
+    <string name="p_refused">Tus audífonos rechazaron ese cambio.</string>
+    <string name="p_lost">Se perdió la conexión con tus audífonos.</string>
+
+    <string name="modes">Modos</string>
+    <string name="modes_sub">Toca para cambiar. Los modos con estrella son los que alcanzas desde los audífonos.</string>
+    <string name="star_on">Con estrella</string>
+    <string name="star_off">Sin estrella</string>
+    <string name="mode_n">Modo %1$d</string>
+
+    <string name="immersive">Audio inmersivo</string>
+    <string name="still">Fijo</string>
+    <string name="motion">Movimiento</string>
+
+    <string name="eq">Ecualizador</string>
+    <string name="bass">Graves</string>
+    <string name="mid">Medios</string>
+    <string name="treble">Agudos</string>
+    <string name="flat">Plano</string>
+
+    <string name="touch">Toque y detección</string>
+    <string name="t_touch">Controles táctiles</string>
+    <string name="t_pause">Pausar al quitarme un audífono</string>
+    <string name="t_answer">Contestar al ponerme un audífono</string>
+    <string name="t_aware">Ambiente con un solo audífono</string>
+    <string name="t_remember">Empezar en el último modo que usé</string>
+    <string name="hold_left">Mantener izquierdo</string>
+    <string name="hold_right">Mantener derecho</string>
+    <string name="hold_any">Atajo</string>
+    <string name="a_assistant">Asistente de voz</string>
+    <string name="a_anc">Cancelación de ruido</string>
+    <string name="a_battery">Nivel de batería</string>
+    <string name="a_play">Reproducir o pausar</string>
+    <string name="a_switch">Cambiar de dispositivo</string>
+    <string name="a_next">Canción siguiente</string>
+    <string name="a_prev">Canción anterior</string>
+    <string name="a_wind">Bloqueo de viento</string>
+    <string name="a_nothing">Nada</string>
+    <string name="a_spotify">Spotify</string>
+    <string name="a_modes">Cambiar de modo</string>
+    <string name="a_immersive">Audio inmersivo</string>
+    <string name="a_other">Acción %1$d</string>
+
+    <string name="calls">Conexión y llamadas</string>
+    <string name="multipoint">Dos dispositivos a la vez</string>
+    <string name="self_voice">Oír mi voz en llamadas</string>
+    <string name="low">Bajo</string>
+    <string name="medium">Medio</string>
+    <string name="high">Alto</string>
+
+    <string name="look">Apariencia</string>
+    <string name="remove_off">Quitar el modo Off de mis audífonos</string>
+    <string name="removed">Quitado</string>
+    <string name="check">Ver qué permiten mis audífonos</string>
+    <string name="check_title">Revisión de audífonos</string>
+    <string name="check_sub">Solo lee de tus audífonos. Sin número de serie, dirección ni nombres de modos que escribiste.</string>
+    <string name="check_running">Preguntando a tus audífonos…</string>
+    <string name="check_failed">No se pudo conectar con tus audífonos.</string>
+    <string name="copy">Copiar</string>
+    <string name="copied">Copiado</string>
+    <string name="share">Compartir</string>
+    <string name="fw">%1$s, firmware %2$s</string>
+    <string name="not_bose">App no oficial, no hecha por Bose.</string>
+
+    <string name="tile_label">ANC apagado</string>
+    <string name="tile_busy">Cambiando…</string>
+    <string name="auto_channel">Empezar con el ANC apagado</string>
+    <string name="auto_running">Apagando el ANC de tus audífonos</string>
+</resources>

@@ -3,49 +3,37 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Signing comes from the environment, so the key never has to be in the repository.
+val storePath: String? = System.getenv("OFFBEAT_KEYSTORE")
+
 android {
-    namespace = "net.quietrebellion"
+    namespace = "app.offbeat"
     compileSdk = 35
-    ndkVersion = "26.1.10909125"
+
+    defaultConfig {
+        applicationId = "app.offbeat"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1"
+    }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("release.jks")
-            storePassword = System.getenv("KEY_STORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+        if (storePath != null) create("release") {
+            storeFile = file(storePath)
+            storePassword = System.getenv("OFFBEAT_KEYSTORE_PASSWORD")
+            keyAlias = "offbeat"
+            keyPassword = System.getenv("OFFBEAT_KEYSTORE_PASSWORD")
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
-    }
-
-    defaultConfig {
-        applicationId = "net.quietrebellion"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 7
-        versionName = "0.7"
-
-        externalNativeBuild {
-            cmake { cppFlags += "" }
-        }
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    buildFeatures {
-        viewBinding = true
     }
 
     dependenciesInfo {
@@ -58,15 +46,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
+
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+// The app itself uses nothing but Android and the Kotlin standard library.
 dependencies {
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

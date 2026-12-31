@@ -1,107 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Quiet Rebellion</string>
-    <string name="notif_channel_name">Quiet Rebellion</string>
-    <string name="notif_channel_desc">Quiet Rebellion device status</string>
-    <string name="notif_title_disconnected">Not connected</string>
+    <string name="app_name" translatable="false">Offbeat</string>
+    <string name="on">On</string>
+    <string name="off_state">Off</string>
 
-    <!-- Status card -->
-    <string name="str_searching">Searching\u2026</string>
-    <string name="str_reconnect">Reconnect</string>
-    <string name="str_rename">Rename\u2026</string>
-    <string name="str_power_off_btn">Off</string>
-    <string name="str_battery">Battery: %1$d%%%2$s</string>
-    <string name="str_firmware">Firmware: %1$s</string>
-    <string name="str_connected">Connected</string>
-    <string name="str_now_playing">Now playing: %1$s</string>
+    <string name="st_permission">Offbeat needs the Nearby devices permission to talk to your buds.</string>
+    <string name="st_bt_off">Bluetooth is off.</string>
+    <string name="st_none">No Bose buds paired with this phone.</string>
+    <string name="st_not_connected">Not connected. Put your buds in and try again.</string>
+    <string name="st_connecting">Connecting…</string>
+    <string name="st_ready">Connected</string>
+    <string name="st_no_answer">Your buds didn\'t answer. Close the Bose app, it may be holding the connection, then try again.</string>
+    <string name="act_allow">Allow</string>
+    <string name="act_bt">Bluetooth settings</string>
+    <string name="act_retry">Try again</string>
+    <string name="act_pick">Choose my buds</string>
+    <string name="your_buds">Your buds</string>
 
-    <!-- Connection messages -->
-    <string name="str_bt_permission_required">Bluetooth permission required</string>
-    <string name="str_bt_not_available">Bluetooth not available</string>
-    <string name="str_no_paired_devices">No paired Bluetooth devices found</string>
-    <string name="str_connecting_to">Connecting to %1$s\u2026</string>
-    <string name="str_reconnecting_to">Connection lost. Reconnecting to %1$s\u2026</string>
-    <string name="str_reconnecting_after_multipoint">Applying Multipoint setting. Reconnecting\u2026</string>
-    <string name="str_select_device">Select device</string>
-    <string name="str_error_msg">Error: %1$s</string>
-    <string name="str_fetch_error">Fetch error: %1$s</string>
-    <string name="str_connection_lost">Bluetooth connection lost. Please reconnect.</string>
-    <string name="str_unknown_error">Unknown error</string>
-    <string name="str_anc_level">ANC: %1$d</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="case_">Case</string>
+    <string name="battery_a11y">%1$s battery, %2$s</string>
 
-    <!-- Section headers -->
-    <string name="str_listening_mode">Listening Mode</string>
-    <string name="str_noise_control">Noise Control</string>
-    <string name="str_settings">Settings</string>
-    <string name="str_equalizer">Equalizer</string>
-    <string name="str_connection">Connection</string>
-    <string name="str_appearance">Appearance</string>
+    <string name="noise">Noise control</string>
+    <string name="off">Off</string>
+    <string name="anc">ANC</string>
+    <string name="ambient">Ambient</string>
+    <string name="off_none">These buds don\'t report an ANC switch, so there is no true Off here.</string>
+    <string name="off_unsure">These buds aren\'t clear about having an ANC switch. You can try Off once and see.</string>
+    <string name="noise_other">Now on: %1$s</string>
+    <string name="mode_custom">a custom setting</string>
+    <string name="level">Noise cancelling level</string>
+    <string name="auto_off">Start with ANC off</string>
+    <string name="auto_off_sub">Switches it off each time your buds connect to this phone.</string>
 
-    <!-- ANC controls -->
-    <string name="str_anc_aware_label">\u25c4 Aware</string>
-    <string name="str_anc_anc_label">ANC \u25ba</string>
-    <string name="str_auto_anc_status">Adjusting automatically based on environment</string>
-    <string name="str_auto_anc">Auto ANC</string>
-    <string name="str_auto_anc_desc">Let the headphones choose the level</string>
+    <string name="need_title">Add an Off mode?</string>
+    <string name="need_text">Your buds keep ANC inside saved modes. Offbeat will save one called \"Off\" in empty slot %1$d, then switch to it. Your own modes stay as they are, and you can remove it any time.</string>
+    <string name="need_unsure">Your buds aren\'t clear about supporting this. If ANC stays on, the mode is removed again.</string>
+    <string name="need_yes">Add it</string>
+    <string name="cancel">Cancel</string>
 
-    <!-- Spatial audio -->
-    <string name="str_spatial_audio">Spatial Audio</string>
-    <string name="str_spatial_off">Off</string>
-    <string name="str_spatial_room">Room</string>
-    <string name="str_spatial_head">Head</string>
+    <string name="p_no_slot">All mode slots on your buds are full. Delete one in the Bose app to make room for Off.</string>
+    <string name="p_not_confirmed">Your buds didn\'t keep that change.</string>
+    <string name="p_refused">Your buds refused that change.</string>
+    <string name="p_lost">Lost the connection to your buds.</string>
 
-    <!-- Wind Block -->
-    <string name="str_wind_block">Wind Block</string>
+    <string name="modes">Modes</string>
+    <string name="modes_sub">Tap to switch. Starred modes are the ones you reach from the buds themselves.</string>
+    <string name="star_on">Starred</string>
+    <string name="star_off">Not starred</string>
+    <string name="mode_n">Mode %1$d</string>
 
-    <!-- Settings card -->
-    <string name="str_auto_play_pause">Auto Play/Pause</string>
-    <string name="str_auto_play_pause_desc">Pause when headphones removed</string>
-    <string name="str_auto_answer">Auto Answer</string>
-    <string name="str_auto_answer_desc">Answer calls automatically</string>
-    <string name="str_self_voice_persistence">Self Voice Persistence</string>
-    <string name="str_self_voice_persistence_desc">Keep sidetone behavior persistent across context changes (experimental)</string>
+    <string name="immersive">Immersive audio</string>
+    <string name="still">Still</string>
+    <string name="motion">Motion</string>
 
-    <!-- Equalizer -->
-    <string name="str_eq_bass">Bass</string>
-    <string name="str_eq_mid">Mid</string>
-    <string name="str_eq_treble">Treble</string>
-    <string name="str_sidetone">Sidetone</string>
-    <string name="str_sidetone_off">Off</string>
-    <string name="str_sidetone_high">High</string>
-    <string name="str_sidetone_med">Med</string>
-    <string name="str_sidetone_low">Low</string>
+    <string name="eq">Equalizer</string>
+    <string name="bass">Bass</string>
+    <string name="mid">Mid</string>
+    <string name="treble">Treble</string>
+    <string name="flat">Flat</string>
 
-    <!-- Connection card -->
-    <string name="str_multipoint">Multipoint</string>
-    <string name="str_switch_audio_source">Switch Audio Source</string>
-    <string name="str_switch_in_progress">Switch in progress\u2026</string>
-    <string name="str_multipoint_hint">Tap a device to switch. For best results, start playback on that device first.</string>
-    <string name="str_multipoint_hint_unavailable">Switch unavailable. Start playback on the target device, then tap it here immediately — the app retries automatically for ~2 seconds.</string>
-    <string name="str_enter_pairing_mode_btn">Enter Pairing Mode</string>
+    <string name="touch">Touch and in-ear</string>
+    <string name="t_touch">Touch controls</string>
+    <string name="t_pause">Pause when I take a bud out</string>
+    <string name="t_answer">Answer calls when I put a bud in</string>
+    <string name="t_aware">Ambient with only one bud in</string>
+    <string name="t_remember">Start in the last mode I used</string>
+    <string name="hold_left">Hold left bud</string>
+    <string name="hold_right">Hold right bud</string>
+    <string name="hold_any">Shortcut</string>
+    <string name="a_assistant">Voice assistant</string>
+    <string name="a_anc">Noise cancelling</string>
+    <string name="a_battery">Battery level</string>
+    <string name="a_play">Play or pause</string>
+    <string name="a_switch">Switch device</string>
+    <string name="a_next">Next track</string>
+    <string name="a_prev">Previous track</string>
+    <string name="a_wind">Wind block</string>
+    <string name="a_nothing">Nothing</string>
+    <string name="a_spotify">Spotify</string>
+    <string name="a_modes">Change mode</string>
+    <string name="a_immersive">Immersive audio</string>
+    <string name="a_other">Action %1$d</string>
 
-    <!-- Dialogs -->
-    <string name="str_rename_device_title">Rename Device</string>
-    <string name="str_cancel">Cancel</string>
-    <string name="str_power_off_title">Power Off</string>
-    <string name="str_power_off_message">Power off %1$s?</string>
-    <string name="str_power_off_confirm_btn">Power Off</string>
-    <string name="str_pairing_mode_title">Pairing Mode</string>
-    <string name="str_pairing_mode_message">Enter Bluetooth pairing mode? The headphones will disconnect.</string>
-    <string name="str_enter_pairing_btn">Enter Pairing</string>
+    <string name="calls">Connection and calls</string>
+    <string name="multipoint">Two devices at once</string>
+    <string name="self_voice">Hear my own voice on calls</string>
+    <string name="low">Low</string>
+    <string name="medium">Medium</string>
+    <string name="high">High</string>
 
-    <!-- Theme picker -->
-    <string name="str_theme_fresh_light">Fresh &amp; Clean – Light</string>
-    <string name="str_theme_fresh_dark">Fresh &amp; Clean – Dark</string>
-    <string name="str_theme_mono_light">Monochrome – Light</string>
-    <string name="str_theme_mono_dark">Monochrome – Dark</string>
-    <string name="str_theme_material_you">Material You</string>
+    <string name="look">Look</string>
+    <string name="remove_off">Remove the Off mode from my buds</string>
+    <string name="removed">Removed</string>
+    <string name="check">Check what my buds support</string>
+    <string name="check_title">Bud check</string>
+    <string name="check_sub">Only reads from your buds. No serial number, address or mode names you typed.</string>
+    <string name="check_running">Asking your buds…</string>
+    <string name="check_failed">Couldn\'t reach your buds.</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="share">Share</string>
+    <string name="fw">%1$s, firmware %2$s</string>
+    <string name="not_bose">Unofficial app, not made by Bose.</string>
 
-    <!-- Notification -->
-    <string name="str_anc_on">ANC on</string>
-    <string name="str_anc_off">ANC off</string>
-    <string name="str_notif_anc_off_action">ANC Off</string>
-    <string name="str_notif_anc_on_action">ANC On</string>
-    <string name="str_notif_switch_mode">Switch to [%1$s]</string>
-    <string name="str_notif_power_off">Power Off</string>
-    <string name="str_mode_fallback">Mode</string>
+    <string name="tile_label">ANC fully off</string>
+    <string name="tile_busy">Switching…</string>
+    <string name="auto_channel">Start with ANC off</string>
+    <string name="auto_running">Turning ANC off on your buds</string>
 </resources>
