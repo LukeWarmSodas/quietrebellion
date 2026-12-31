@@ -20,7 +20,7 @@ step() {
   a logcat -d -b main,crash,system | grep -E "AndroidRuntime|FATAL|Offbeat|VerifyError|ejecting|app.offbeat.*(died|crash)" | cut -c1-250 | head -50
   if [ -z "$(a shell pidof $pkg)" ]; then echo "APP IS NOT RUNNING"; bad=1; fi
 }
-for apk in offbeat-0.1.apk offbeat-0.2.apk; do
+for apk in old.apk new.apk; do
   bad=0; echo "######## $apk"
   a install -r "$apk"
   a shell pm revoke $pkg android.permission.BLUETOOTH_CONNECT
