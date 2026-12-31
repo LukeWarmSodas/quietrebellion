@@ -3,6 +3,7 @@
 set -u
 pkg=app.offbeat; api=$1; bad=0
 export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools
+export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
 img="system-images;android-$api;google_apis;x86_64"
 yes | timeout 240 sdkmanager --install emulator platform-tools "$img" 2>&1 | tr '\r' '\n' | grep -v '%' | tail -5
 echo no | avdmanager create avd -n t -k "$img" --force 2>&1 | tail -2
