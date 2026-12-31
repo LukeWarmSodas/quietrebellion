@@ -18,33 +18,18 @@ data class Model(
      * so this is a stop, not a claim.
      */
     val lastSlot: Int = 10,
-    /** Newest firmware seen on real buds to take the Off write and keep cancelling noise anyway. */
-    val offIgnoredUpTo: String? = null,
     /** A note for the check screen on where the facts come from. */
     val source: String,
-) {
-    /** True up to that firmware, and while the buds have not said which one they have. */
-    fun ignoresOff(firmware: String): Boolean {
-        val known = offIgnoredUpTo?.let(::numbers) ?: return false
-        val now = numbers(firmware)
-        for (i in known.indices) {
-            val n = now.getOrNull(i) ?: return true
-            if (n != known[i]) return n < known[i]
-        }
-        return true
-    }
-
-    private fun numbers(v: String) = v.substringBefore('+').split('.').mapNotNull(String::toIntOrNull)
-}
+)
 
 object Models {
     /**
-     * QC Ultra Earbuds, 1st gen, codename "scotty". Read on real buds with firmware 4.9.32 by the
-     * Perch project: [31.10] is not supported, [31.6] answers with 48 bytes, slots 0-2 are Quiet,
-     * Aware and Immersion, and 3 and up are free. The 48-byte form carries an ANC byte, but real
-     * buds on 4.9.32 ignored a mode with that byte at 0, so these get a halfway mode instead.
+     * QC Ultra Earbuds, 1st gen, codename "scotty". Checked on two real pairs with firmware 4.9.32:
+     * [31.10] and [1.16] are not supported, [31.6] answers with 48 bytes, slots 0-2 are Quiet, Aware
+     * and Immersion, 3 and up are free. [31.2] says there is no ANC switch, and the ANC byte of a
+     * saved mode always reads back as 0, so there is no Off.
      */
-    val SCOTTY = Model(0x4072, "QC Ultra Earbuds", offIgnoredUpTo = "4.9.32", source = "1st gen, 4.9.32 ignores ANC off")
+    val SCOTTY = Model(0x4072, "QC Ultra Earbuds", source = "1st gen, checked on real buds with 4.9.32")
 
     /** QC Ultra Earbuds, 2nd gen, "edith": live settings in [31.10], checked on hardware by bosectl. */
     val EDITH = Model(0x4062, "QC Ultra Earbuds (2nd Gen)", source = "2nd gen, layout checked by bosectl")

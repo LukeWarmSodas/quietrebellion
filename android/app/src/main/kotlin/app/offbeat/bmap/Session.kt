@@ -22,7 +22,7 @@ object Allowed {
         A.TOUCH, A.SPATIAL, A.NOTIFY, A.REMEMBER_MODE, A.MODE_CONFIG, A.FAVORITES, A.LIVE,
     )
     private val get = setGet + setOf(
-        A.PRODUCT, A.BLOCKS, A.FIRMWARE, A.MODEL_NAME, A.BATTERY, A.MODE_CAPS, A.MODE,
+        A.PRODUCT, A.BLOCKS, A.FIRMWARE, A.MODEL_NAME, A.PROMPTS, A.BATTERY, A.MODE_CAPS, A.MODE,
     )
 
     fun check(f: Frame) = when (f.op) {

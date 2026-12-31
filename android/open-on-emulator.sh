@@ -21,11 +21,12 @@ done
 open() {
   echo "== open $1"
   a logcat -c
-  a shell am start -n $pkg/.MainActivity
+  a shell am start -S -W -n $pkg/.MainActivity
   sleep 8
   a logcat -d -b main,crash | grep -E "AndroidRuntime|Offbeat" | head -60
   if [ -z "$(a shell pidof $pkg)" ]; then echo "::error::Offbeat closed when opened $1"; bad=1; fi
   a shell am force-stop $pkg
+  sleep 3 # or the next start lands on the one that is still closing
 }
 a install "$apk" || exit 2
 open "without the permission"

@@ -93,8 +93,8 @@ class AppTest {
         d.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         until("off") { Hub.ui.buds?.noise == Noise.OFF && Hub.ui.pending == null }
         assertEquals(3, f.mode)
-        assertTrue(a.views().first { it.contentDescription == "Off" }.isSelected)
-        assertTrue("Remove the Off mode from my buds" in a.texts())
+        until("lit") { a.views().first { it.contentDescription == "Off" }.isSelected }
+        until("lit") { "Remove the Off mode from my buds" in a.texts() }
         a.tap("Ambient"); until("ambient") { Hub.ui.buds?.noise == Noise.AMBIENT }
         a.tap("Remove the Off mode from my buds"); until("removed") { Hub.ui.buds?.ourOff == null }
         assertTrue(Slot.parse(f.slots[3])!!.isEmpty)
@@ -127,7 +127,7 @@ class AppTest {
         a.tap("Motion"); until("immersive") { f.spatial == 2 }
         a.tap("Two devices at once"); until("multipoint") { f.settings[1 to 10]!![0] == 6 }
         a.tap("Hold left bud"); until("list") { ShadowAlertDialog.getLatestDialog() != null }
-        shadowOf(ShadowAlertDialog.getLatestDialog() as AlertDialog).clickOnItem(1)
+        shadowOf(ShadowAlertDialog.getLatestDialog() as AlertDialog).clickOnItem(2)
         until("shortcut") { f.shortcuts[1][2] == 14 }
         until("shown") { "Nothing" in a.texts() }
     }
@@ -199,6 +199,18 @@ class AppTest {
         until("level") { a.views().any { it.contentDescription == "Noise cancelling level, 5" } }
         assertTrue(a.texts().any { "Not a real Off" in it })
         shot(a, "2-halfway")
+        // The slider goes all the way to the buds, and stays where it was put.
+        fun slide(v: Int) {
+            val s = a.views().first { it is Slide && it.contentDescription.startsWith("Noise cancelling level") }
+            val x = (12 + (s.width / 2.625f - 24) * v / 10) * 2.625f
+            for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) s.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, e, x, 20f, 0))
+        }
+        slide(8); until("level 8") { f.slots[3][42] == 2 && f.mode == 3 && Hub.ui.buds?.cnc?.step == 2 && Hub.ui.pending == null }
+        repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); assertTrue(a.views().any { it.contentDescription == "Noise cancelling level, 8" }) }
+        until("line") { "On now: Halfway, level 8" in a.texts() }
+        a.tap("ANC"); until("anc") { f.mode == 0 && Hub.ui.pending == null }
+        slide(3); until("straight to halfway") { f.mode == 3 && f.slots[3][42] == 7 && Hub.ui.pending == null }
+        until("line") { "On now: Halfway, level 3" in a.texts() }
 
         val t = Robolectric.buildService(OffTile::class.java).create().get()
         t.onClick(); until("back") { f.mode == 0 && t.qsTile.state == Tile.STATE_INACTIVE }

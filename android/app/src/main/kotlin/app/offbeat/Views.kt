@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -75,7 +76,7 @@ class Kit(val c: Context, val look: Look) {
         setPadding(dp(18), dp(10), dp(18), dp(10))
         background = pressable(round(if (strong) look.accent else look.card, 24), 24)
         asButton()
-        setOnClickListener { onClick() }
+        onTap { onClick() }
     }
 
     /** A row with a label, an optional second line and a switch. */
@@ -103,7 +104,7 @@ class Kit(val c: Context, val look: Look) {
                     info.isChecked = sw.isChecked
                 }
             }
-            setOnClickListener { sw.isChecked = !sw.isChecked; onChange(sw.isChecked) }
+            onTap { sw.isChecked = !sw.isChecked; onChange(sw.isChecked) }
         }
         return row to { v: Boolean -> sw.isChecked = v }
     }
@@ -119,10 +120,16 @@ class Kit(val c: Context, val look: Look) {
             addView(text(title, 15f), share())
             addView(value)
             asButton()
-            setOnClickListener { onClick() }
+            onTap { onClick() }
         }
         return row to { s: String -> value.text = s }
     }
+}
+
+/** A tap with a small buzz, so it is felt before the buds have answered. */
+fun View.onTap(block: () -> Unit) = setOnClickListener {
+    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    block()
 }
 
 fun View.asButton() {
@@ -146,7 +153,7 @@ class Choice(kit: Kit, labels: List<String>, icons: List<Int> = emptyList(), hei
             contentDescription = s
             if (icons.isNotEmpty()) addView(ImageView(kit.c).apply { setImageResource(icons[i]) }, LayoutParams(kit.dp(30), kit.dp(30)))
             addView(kit.text(s, if (icons.isEmpty()) 14f else 15f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, if (icons.isEmpty()) 0 else kit.dp(6), 0, 0) })
-            setOnClickListener { if (this@Choice.isEnabled) onPick(i) }
+            onTap { if (this@Choice.isEnabled) onPick(i) }
             accessibilityDelegate = object : AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
@@ -292,7 +299,7 @@ class Slide(private val kit: Kit, private val label: String, private val min: In
                 }
                 if (dragging) put(at())
             }
-            MotionEvent.ACTION_UP -> { put(at()); dragging = false; track.invalidate(); performClick(); onSet(value) }
+            MotionEvent.ACTION_UP -> { put(at()); dragging = false; track.invalidate(); performClick(); performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onSet(value) }
             MotionEvent.ACTION_CANCEL -> { dragging = false; track.invalidate() }
         }
         return true

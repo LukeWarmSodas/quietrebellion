@@ -102,9 +102,9 @@ class MainActivity : Activity(), Hub.Listener {
         if (s != null) binders.forEach { it(ui, s) }
     }
 
-    override fun onNeedsMode(kind: Noise, slot: Int, unsure: Boolean) {
+    override fun onNeedsMode(kind: Noise, slot: Int) {
         val half = kind == Noise.HALF
-        val text = getString(if (half) R.string.half_text else R.string.need_text, slot) + if (unsure) "\n\n" + getString(R.string.need_unsure) else ""
+        val text = getString(if (half) R.string.half_text else R.string.need_text, slot)
         AlertDialog.Builder(this).setTitle(if (half) R.string.half_title else R.string.need_title).setMessage(text)
             .setPositiveButton(R.string.need_yes) { _, _ -> Hub.setNoise(kind, mayCreate = true) }
             .setNegativeButton(R.string.cancel, null).show()
@@ -187,7 +187,12 @@ class MainActivity : Activity(), Hub.Listener {
         section(kit.row().apply {
             if (one) addView(left, kit.share()) else listOf(left, right, case).forEach { addView(it, kit.share()) }
         })
+        val alone = kit.text("", 13f, kit.look.accent).apply { gravity = Gravity.CENTER }
+        root.addView(alone, kit.wide(top = 8))
         binders += { _, st ->
+            val side = if (one) null else st.battery?.onlyOne
+            alone.visibility = if (side == null) View.GONE else View.VISIBLE
+            if (side != null) alone.text = getString(if (side == 1) R.string.only_right else R.string.only_left)
             left.set(if (one) st.battery?.any else st.battery?.left)
             right.set(st.battery?.right)
             case.set(st.battery?.case)
@@ -205,6 +210,17 @@ class MainActivity : Activity(), Hub.Listener {
         ) { Hub.setNoise(kinds[it]) }
         choice.enable(0, s.quietest != null)
         card.addView(choice, kit.wide(top = 12))
+        val now = kit.text("", 15f, bold = true)
+        card.addView(now, kit.wide(top = 12))
+        binders += { u, st ->
+            val name = st.current?.let(::slotName) ?: getString(R.string.mode_custom)
+            val level = st.live?.cnc ?: st.current?.level
+            now.text = when {
+                u.pending != null || u.pendingMode != null -> getString(R.string.switching)
+                st.noise == Noise.OFF || level == null -> getString(R.string.now_on, name)
+                else -> getString(R.string.now_on_level, name, 10 - level)
+            }
+        }
         val note = kit.text("", 13f, kit.look.dim)
         card.addView(note, kit.wide(top = 10))
         binders += { u, st ->
@@ -212,18 +228,23 @@ class MainActivity : Activity(), Hub.Listener {
             val text = when {
                 st.noise == Noise.HALF -> getString(R.string.half_tune)
                 !half && st.offWay == OffWay.NONE -> getString(R.string.off_none)
-                st.offWay == OffWay.MODE_UNSURE && st.ourOff == null -> getString(R.string.off_unsure)
-                st.noise == Noise.OTHER -> getString(R.string.noise_other, st.current?.let(::slotName) ?: getString(R.string.mode_custom))
                 half -> getString(R.string.half_why)
                 else -> ""
             }
             note.text = text
             note.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
-        if (ui.canLevel) {
-            val slide = Slide(kit, getString(R.string.level), 0, 10, { it.toString() }) { v -> Hub.change { it.setLevel(v) } }
+        if (ui.canLevel || half) {
+            // Without a live level, moving the slider also switches to the halfway mode, which has one.
+            val slide = Slide(kit, getString(R.string.level), 0, 10, { it.toString() }) { v ->
+                val st = Hub.ui.buds
+                if (half && !(Hub.ui.canLevel && st?.current?.isHalf == false)) {
+                    Hub.prefs(this).edit().putInt("halfLevel", v).apply()
+                    Hub.setNoise(Noise.HALF)
+                } else Hub.change { it.setLevel(v) }
+            }
             card.addView(slide, kit.wide(top = 12))
-            binders += { _, st -> slide.set(10 - (st.live?.cnc ?: st.current?.level ?: 0)) }
+            binders += { u, st -> if (u.pending == null) slide.set(10 - (st.live?.cnc ?: st.current?.level ?: 0)) }
         }
         if (s.quietest != null) {
             val prefs = Hub.prefs(this)
@@ -231,10 +252,16 @@ class MainActivity : Activity(), Hub.Listener {
                 prefs.edit().putBoolean("autoOff", on).apply()
                 // Also the moment to save the mode for it, while someone is here to say yes.
                 val saved = if (half) Hub.ui.buds?.ourHalf else Hub.ui.buds?.ourOff
-                if (on && (half || s.offWay == OffWay.MODE || s.offWay == OffWay.MODE_UNSURE) && saved == null) Hub.setNoise(first)
+                if (on && (half || s.offWay == OffWay.MODE) && saved == null) Hub.setNoise(first)
             }
             card.addView(row, kit.wide(top = 8))
             binders += { _, _ -> set(prefs.getBoolean("autoOff", false)) }
+        }
+        if (s.hasModes) {
+            val prefs = Hub.prefs(this)
+            val (row, set) = kit.switchRow(getString(R.string.announce)) { prefs.edit().putBoolean("announce", it).apply() }
+            card.addView(row, kit.wide(top = 4))
+            binders += { _, _ -> set(prefs.getBoolean("announce", false)) }
         }
         section(card)
     }
@@ -258,7 +285,7 @@ class MainActivity : Activity(), Hub.Listener {
                 addView(name, kit.share())
                 addView(dot)
                 asButton()
-                setOnClickListener { Hub.change { it.setMode(slot.index) } }
+                onTap { Hub.setMode(slot.index) }
             }
             val line = kit.row().apply { addView(row, kit.share()) }
             val star = kit.text("", 22f, kit.look.accent).apply {
@@ -272,10 +299,10 @@ class MainActivity : Activity(), Hub.Listener {
             }
             if (s.favorites != null) line.addView(star, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
             card.addView(line, kit.wide())
-            binders += { _, st ->
-                val on = st.mode == slot.index
+            binders += { u, st ->
+                val on = (u.pendingMode ?: st.mode) == slot.index
                 name.setTextColor(if (on) kit.look.accent else kit.look.text)
-                dot.text = if (on) "●" else ""
+                dot.text = if (!on) "" else if (u.pendingMode != null) "…" else "●"
                 row.isSelected = on
                 val starred = st.favorites?.contains(slot.index) == true
                 star.text = if (starred) "★" else "☆"

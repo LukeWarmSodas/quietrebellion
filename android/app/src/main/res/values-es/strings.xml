@@ -26,7 +26,6 @@
     <string name="anc">ANC</string>
     <string name="ambient">Ambiente</string>
     <string name="off_none">Estos audífonos no indican que se pueda apagar el ANC, así que aquí no hay un apagado real.</string>
-    <string name="off_unsure">Estos audífonos no dejan claro si se puede apagar el ANC. Puedes probar una vez y ver.</string>
     <string name="half">Intermedio</string>
     <string name="half_why">Tus audífonos ignoran el ANC apagado de verdad, así que Intermedio es un modo entre ANC y Ambiente.</string>
     <string name="half_tune">No es un apagado real. Mueve el nivel hasta que se sienta lo más parecido.</string>
@@ -37,7 +36,6 @@
     <string name="remove_half">Quitar el modo intermedio de mis audífonos</string>
     <string name="tile_half">ANC intermedio</string>
     <string name="auto_running_half">Cambiando tus audífonos a Intermedio</string>
-    <string name="noise_other">Activo ahora: %1$s</string>
     <string name="mode_custom">un ajuste personalizado</string>
     <string name="level">Nivel de cancelación</string>
     <string name="auto_off">Empezar con el ANC apagado</string>
@@ -45,7 +43,6 @@
 
     <string name="need_title">¿Agregar un modo Off?</string>
     <string name="need_text">Tus audífonos guardan el ANC dentro de los modos. Offbeat guardará uno llamado \"Off\" en el espacio vacío %1$d y lo activará. Tus modos quedan como están y puedes quitarlo cuando quieras.</string>
-    <string name="need_unsure">Tus audífonos no dejan claro si lo permiten. Si el ANC sigue activo, el modo se quita.</string>
     <string name="need_yes">Agregar</string>
     <string name="cancel">Cancelar</string>
 
@@ -121,4 +118,10 @@
     <string name="tile_busy">Cambiando…</string>
     <string name="auto_channel">Empezar con el ANC apagado</string>
     <string name="auto_running">Apagando el ANC de tus audífonos</string>
+    <string name="switching">Cambiando…</string>
+    <string name="now_on">Ahora: %1$s</string>
+    <string name="now_on_level">Ahora: %1$s, nivel %2$d</string>
+    <string name="only_right">Solo está conectado tu audífono derecho.</string>
+    <string name="only_left">Solo está conectado tu audífono izquierdo.</string>
+    <string name="announce">Decir el modo al cambiar</string>
 </resources>

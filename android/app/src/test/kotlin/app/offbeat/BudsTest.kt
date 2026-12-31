@@ -95,15 +95,6 @@ class BudsTest {
         assertEquals(4, b.state.freeSlot!!.index)
     }
 
-    @Test fun noFakeOffWhenTheBudsKeepAncOn() {
-        val f = FakeBuds(firmware = "4.10.1", ignoresAnc = true, capsFlags = 0x17); val b = open(f)
-        assertEquals(OffWay.MODE_UNSURE, b.state.offWay)
-        assertTrue(assertThrows(NeedsMode::class.java) { b.setNoise(Noise.OFF) }.unsure)
-        assertThrows(NotConfirmed::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
-        assertEquals("the try is cleaned up", "None", Slot.parse(f.slots[3])!!.name)
-        assertEquals(Noise.ANC, b.state.noise); assertEquals(0, f.mode)
-    }
-
     @Test fun secondGenUsesLiveSettings() {
         val f = FakeBuds.edith(); val b = open(f)
         assertEquals(OffWay.LIVE, b.state.offWay)
@@ -135,11 +126,18 @@ class BudsTest {
         b.setMode(3); assertTrue(b.canSetLevel)
         b.setLevel(8)
         val s = Slot.parse(f.slots[3])!!
-        assertEquals("Focus", s.name); assertEquals(2, s.level); assertEquals(1, s.anc); assertEquals(0x0D, s.nameId)
+        assertEquals("Focus", s.name); assertEquals(2, s.level); assertEquals(0x0D, s.nameId)
+    }
+
+    @Test fun togglesOfTheirOwn() {
+        val f = FakeBuds.scotty(); val b = open(f)
+        assertEquals(mapOf(Toggle.TOUCH to true, Toggle.AUTO_PAUSE to true, Toggle.AUTO_ANSWER to true, Toggle.AUTO_AWARE to false), b.state.toggles)
+        b.setToggle(Toggle.AUTO_AWARE, true)
+        assertEquals(1, f.settings[1 to 29]!![0]); assertTrue(b.state.toggles[Toggle.AUTO_AWARE]!!)
     }
 
     @Test fun otherSettings() {
-        val f = FakeBuds.scotty(chop = 3); val b = open(f)
+        val f = FakeBuds(chop = 3); val b = open(f)
         b.setEq(0, -4); b.setEq(2, 25)
         assertEquals(listOf(-4, 0, 10), f.eq.toList()); assertEquals(listOf(-4, 0, 10), b.state.eq.map { it.value })
         b.setMultipoint(false); assertEquals(6, f.settings[1 to 10]!![0]); assertFalse(b.state.multipoint!!.on)
@@ -207,7 +205,7 @@ class BudsTest {
 
         assertEquals(Noise.HALF, b.setNoise(Noise.HALF, mayCreate = true).noise)
         val s = Slot.parse(f.slots[4])!!
-        assertEquals(listOf(5, 0, 0, 1), listOf(s.level, s.spatial, s.wind, s.anc))
+        assertEquals(listOf(5, 0, 0, 0), listOf(s.level, s.spatial, s.wind, s.anc))
         assertTrue(b.canSetLevel)
         b.setLevel(3)
         assertEquals(7, f.slots[4][42]); assertEquals(Noise.HALF, b.state.noise)
@@ -229,11 +227,34 @@ class BudsTest {
         assertTrue(b.state.slots[3].isEmpty); assertNotNull(b.state.ourHalf)
     }
 
-    @Test fun offComesBackOnlyWithANewerFirmware() {
-        val m = Models.SCOTTY
-        assertTrue(listOf("", "4.9.32", "4.9.32+gde62a9b", "4.9.5", "3.99", "4.9").all(m::ignoresOff))
-        assertTrue(listOf("4.9.33", "4.10.0+g1", "5.0").none(m::ignoresOff))
-        assertFalse(Models.EDITH.ignoresOff("1.0"))
+    @Test fun noFakeOffWhenTheBudsKeepAncOn() {
+        val f = FakeBuds(ignoresAnc = true); val b = open(f)
+        assertThrows(NotConfirmed::class.java) { b.setNoise(Noise.OFF, mayCreate = true) }
+        assertEquals("the try is cleaned up", "None", Slot.parse(f.slots[3])!!.name)
+        assertEquals(Noise.ANC, b.state.noise); assertEquals(0, f.mode)
+    }
+
+    /** Real answers from a 1st gen pair, firmware 4.9.32. */
+    @Test fun realFirstGenAncByteIsNotOff() {
+        fun slot(head: String, name: String, tail: String) = (head.chunked(2) + name.padEnd(32, '\u0000').map { "%02x".format(it.code) } + tail.chunked(2)).map { it.toInt(16) }.toIntArray()
+        val half = slot("030000010101", "Halfway", "00000005050000010000")
+        val f = FakeBuds.scotty()
+        f.slots[0] = slot("000001000001", "Quiet", "00000000000000000000")
+        f.slots[1] = slot("010002000001", "Aware", "000000020a0000000000")
+        f.slots[3] = half; f.mode = 3
+        val b = open(f)
+        assertEquals(48, half.size); assertEquals(OffWay.NONE, b.state.offWay); assertEquals(Noise.HALF, b.state.noise)
+        assertTrue(b.state.slots.none { it.isOff }); assertTrue(b.canSetLevel)
+        b.setLevel(8)
+        assertEquals(listOf("[31.6] SETGET 030000" + "48616c66776179" + "00".repeat(25) + "0200000001", "[31.3] START 0300"), f.writes().map { it.toString() })
+        assertEquals(2, b.state.cnc!!.step); assertEquals(2, b.state.current!!.level); assertEquals(1, b.state.battery.let { FakeBuds.scotty(rightOnly = true).let(::open).state.battery!!.onlyOne })
+    }
+
+    @Test fun levelReachesBudsThatOnlyReloadAMode() {
+        val f = FakeBuds.scotty(lazy = true); val b = open(f)
+        b.quietAt(5, mayCreate = true); assertEquals(5, b.state.cnc!!.step)
+        for (v in listOf(9, 0, 3)) { b.quietAt(v); assertEquals(10 - v, b.state.cnc!!.step); assertEquals(Noise.HALF, b.state.noise) }
+        b.setLevel(6); assertEquals(4, b.state.cnc!!.step)
     }
 
     @Test fun oddAnswersNeverBreakIt() {

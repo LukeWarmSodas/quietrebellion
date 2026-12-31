@@ -27,7 +27,6 @@
     <string name="anc">ANC</string>
     <string name="ambient">Ambient</string>
     <string name="off_none">These buds don\'t report an ANC switch, so there is no true Off here.</string>
-    <string name="off_unsure">These buds aren\'t clear about having an ANC switch. You can try Off once and see.</string>
     <string name="half">Halfway</string>
     <string name="half_why">Your buds ignore a real ANC off, so Halfway is a mode between ANC and Ambient.</string>
     <string name="half_tune">Not a real Off. Move the level to find what feels closest to it.</string>
@@ -38,7 +37,6 @@
     <string name="remove_half">Remove the halfway mode from my buds</string>
     <string name="tile_half">Halfway ANC</string>
     <string name="auto_running_half">Switching your buds to Halfway</string>
-    <string name="noise_other">Now on: %1$s</string>
     <string name="mode_custom">a custom setting</string>
     <string name="level">Noise cancelling level</string>
     <string name="auto_off">Start with ANC off</string>
@@ -46,7 +44,6 @@
 
     <string name="need_title">Add an Off mode?</string>
     <string name="need_text">Your buds keep ANC inside saved modes. Offbeat will save one called \"Off\" in empty slot %1$d, then switch to it. Your own modes stay as they are, and you can remove it any time.</string>
-    <string name="need_unsure">Your buds aren\'t clear about supporting this. If ANC stays on, the mode is removed again.</string>
     <string name="need_yes">Add it</string>
     <string name="cancel">Cancel</string>
 
@@ -122,4 +119,10 @@
     <string name="tile_busy">Switching…</string>
     <string name="auto_channel">Start with ANC off</string>
     <string name="auto_running">Turning ANC off on your buds</string>
+    <string name="switching">Switching…</string>
+    <string name="now_on">On now: %1$s</string>
+    <string name="now_on_level">On now: %1$s, level %2$d</string>
+    <string name="only_right">Only your right bud is connected.</string>
+    <string name="only_left">Only your left bud is connected.</string>
+    <string name="announce">Say the mode when it changes</string>
 </resources>

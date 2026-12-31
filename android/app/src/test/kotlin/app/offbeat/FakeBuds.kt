@@ -19,10 +19,15 @@ class FakeBuds(
     val hasLive: Boolean = false,
     /** Buds that take the write but keep ANC on in the saved mode. */
     val ignoresAnc: Boolean = false,
+    /** Real 1st gen earbuds: the ANC byte is 0 in every mode, whatever was written. */
+    val noAncByte: Boolean = false,
+    /** Buds that only load a changed mode when it is picked from another one. */
+    val lazy: Boolean = false,
     val cncFlags: Int = 3,
     /** 1st gen buds report byte 4 as 0 for every slot. */
     val inUseByte: Boolean = false,
     val chop: Int = 0,
+    val rightOnly: Boolean = false,
     val firmware: String = "4.9.32+gde62a9b",
     /** Changes an answer before it goes out, for layouts nobody has seen. */
     val garble: (Frame) -> Frame = { it },
@@ -43,6 +48,8 @@ class FakeBuds(
         }
     }
     var mode = 0
+        set(v) { field = v; if (!lazy) step = slots.getOrNull(v)?.get(42) ?: 5 }
+    private var step = 0
     val live = intArrayOf(0, 0, 0, 0, 1)
     var spatial = 0
     val eq = intArrayOf(0, 0, 0)
@@ -59,7 +66,8 @@ class FakeBuds(
         name.toByteArray().forEachIndexed { k, b -> r[6 + k] = b.toInt() and 0xFF }
         r[42] = level
         if (recordSize >= 45) r[44] = spatial
-        if (recordSize >= 48) r[47] = anc
+        if (recordSize >= 48) r[47] = if (noAncByte) 0 else anc
+        if (noAncByte) { r[41] = if (editable) 5 else if (level == 10) 2 else 0; r[45] = r[3] }
         return r
     }
 
@@ -92,9 +100,10 @@ class FakeBuds(
             a == A.FIRMWARE -> status(a, *firmware.map { it.code }.toIntArray())
             a == A.MODEL_NAME -> status(a, *"Bose QC Ultra Earbuds".map { it.code }.toIntArray())
             a == A.BLOCKS -> status(a, 0x87, 0xCC, 0x23, 0xFF)
+            a == A.BATTERY && rightOnly -> status(a, 90, 255, 255, 1, 90, 255, 255, 4)
             a == A.BATTERY -> status(a, 80, 255, 255, 1, 90, 255, 255, 2, 80, 255, 255, 4, 60, 255, 255, 3)
             a == A.NOTIFY -> status(a, p[1], p[2], p[3], p[4])
-            a == A.CNC && f.op == Op.GET -> status(a, 11, if (hasLive) live[0] else slots.getOrNull(mode)?.get(42) ?: 5, cncFlags and 2 or cncOn)
+            a == A.CNC && f.op == Op.GET -> status(a, 11, if (hasLive) live[0] else step, cncFlags and 2 or cncOn)
             a == A.CNC && cncFlags and 2 != 0 -> error(a, 5)
             a == A.CNC -> { cncOn = p[1]; status(a, 11, p[0], cncFlags and 2 or cncOn) }
             a == A.EQ -> {
@@ -120,6 +129,7 @@ class FakeBuds(
             }
             a == A.MODE_CAPS -> if (capsFlags == null) error(a, 4) else status(a, slots.count { it[3] == 0 }, slots.count { it[3] == 1 }, 0, 0, 0, capsFlags, 2)
             a == A.MODE && f.op == Op.START -> {
+                if (!lazy || mode != p[0]) step = slots[p[0]][42]
                 mode = p[0]
                 val s = slots[mode]
                 live[0] = s[42]; live[2] = s.getOrElse(44) { 0 }; live[4] = s.getOrElse(47) { 1 }
@@ -139,7 +149,7 @@ class FakeBuds(
                 for (i in 0 until 32) s[6 + i] = p[3 + i]
                 s[42] = p[35]; s[43] = p[36]
                 if (want >= 39) { s[44] = p[37]; s[46] = p[38] }
-                if (want >= 40) s[47] = if (ignoresAnc) 1 else p[39]
+                if (want >= 40) s[47] = if (noAncByte) 0 else if (ignoresAnc) 1 else p[39]
                 status(a, *s)
             }
             a == A.MODE_CONFIG -> status(a, *slots[p[0]])
@@ -166,9 +176,15 @@ class FakeBuds(
     }
 
     companion object {
-        fun scotty(chop: Int = 0) = FakeBuds(chop = chop)
+        /** The way a real 1st gen pair on 4.9.32 answered the bud check. */
+        fun scotty(chop: Int = 0, rightOnly: Boolean = false, lazy: Boolean = false) =
+            FakeBuds(capsFlags = 0x17, noAncByte = true, chop = chop, rightOnly = rightOnly, lazy = lazy).apply {
+                settings -= 1 to 16; settings -= 31 to 5
+                settings += mapOf(1 to 24 to intArrayOf(1), 1 to 27 to intArrayOf(1), 1 to 29 to intArrayOf(0), 1 to 11 to intArrayOf(1, 3, 15))
+                shortcuts[0] = intArrayOf(3, 9, 8, 0, 0x0B, 0x41, 2); shortcuts[1] = intArrayOf(4, 9, 17, 0, 0x0B, 0x41, 2)
+            }
 
-        /** 1st gen on a firmware nobody has tried Off on yet. */
+        /** 1st gen, if a firmware ever adds the ANC switch. */
         fun newerScotty() = FakeBuds(firmware = "4.10.1+g0000000")
         fun edith() = FakeBuds(0x4062, 48, 4, 7, 0x7F, hasLive = true, inUseByte = true)
         fun qcEarbuds2() = FakeBuds(0x4064, 44, 2, 2, 0x11)

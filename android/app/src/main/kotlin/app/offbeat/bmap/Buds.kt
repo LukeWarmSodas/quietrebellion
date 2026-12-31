@@ -3,7 +3,7 @@ package app.offbeat.bmap
 import java.io.Closeable
 
 /** Off, or halfway, needs a mode saved on the buds first, and that needs a yes. */
-class NeedsMode(val kind: Noise, val slot: Int, val unsure: Boolean) : Exception()
+class NeedsMode(val kind: Noise, val slot: Int) : Exception()
 
 /** No empty place for that mode. The user's own modes are never replaced. */
 class NoFreeSlot : Exception()
@@ -31,9 +31,9 @@ class Buds(private val s: Session) : Closeable {
         val caps = s.get(A.MODE_CAPS)?.let(ModeCaps::parse)
         val last = minOf(state.model.lastSlot, if (caps != null && caps.presets + caps.custom > 0) caps.presets + caps.custom - 1 else 99)
         val slots = mutableListOf<Slot>()
-        for (i in 0..last) slots += s.get(A.MODE_CONFIG, i)?.let(Slot::parse) ?: break
+        state = state.copy(caps = caps)
+        for (i in 0..last) slots += readSlot(i) ?: break
         state = state.copy(
-            // Decides whether Off is worth offering, so it is read up here.
             firmware = s.get(A.FIRMWARE)?.let { p -> String(CharArray(p.size) { p[it].toChar() }).trimEnd('\u0000') } ?: "",
             battery = s.get(A.BATTERY)?.let(Battery::parse),
             caps = caps,
@@ -44,6 +44,14 @@ class Buds(private val s: Session) : Closeable {
         )
         return state
     }
+
+    private fun readSlot(i: Int) = s.get(A.MODE_CONFIG, i)?.let(::slotFrom)
+
+    /**
+     * Buds without the ANC switch still send the byte, and it always reads 0 there, for Quiet and
+     * Aware too. It must not be taken for "ANC off", so it is dropped unless they have the switch.
+     */
+    private fun slotFrom(p: IntArray): Slot? = Slot.parse(p)?.let { if (state.caps?.hasAncSwitch == true) it else it.copy(anc = null) }
 
     fun loadRest(): BudsState {
         val inEar = s.get(A.IN_EAR)?.let(InEar::parse)
@@ -83,12 +91,17 @@ class Buds(private val s: Session) : Closeable {
             A.CNC -> old.copy(cnc = Cnc.parse(p) ?: old.cnc)
             A.BATTERY -> old.copy(battery = Battery.parse(p))
             A.SPATIAL -> if (old.live == null) old.copy(spatial = p.firstOrNull()) else old
-            A.MODE_CONFIG -> Slot.parse(p)?.let(::withSlot) ?: old
+            A.MODE_CONFIG -> slotFrom(p)?.let(::withSlot) ?: old
             A.EQ -> Band.parse(p).takeIf { it.size >= old.eq.size }?.let { old.copy(eq = it) } ?: old
             else -> old
         }
         return state != old
     }
+
+    /** Whether the buds say the name of a mode when it is picked. */
+    @Volatile var announce = false
+
+    private fun select(slot: Int) = s.start(A.MODE, payload(slot, if (announce) 1 else 0))
 
     // Noise control
 
@@ -99,7 +112,7 @@ class Buds(private val s: Session) : Closeable {
     fun setNoise(to: Noise, mayCreate: Boolean = false): BudsState {
         when (to) {
             Noise.OFF -> switchOff(mayCreate)
-            Noise.HALF -> s.start(A.MODE, payload((state.ourHalf ?: create(Noise.HALF, mayCreate)).index, 0))
+            Noise.HALF -> return quietAt(state.ourHalf?.let { 10 - it.level } ?: 5, mayCreate)
             Noise.ANC -> switchTo(state.quiet)
             Noise.AMBIENT -> switchTo(state.aware)
             Noise.OTHER -> return state
@@ -107,6 +120,50 @@ class Buds(private val s: Session) : Closeable {
         refreshNoise()
         if (state.noise != to) throw NotConfirmed("asked for $to, buds report ${state.noise}")
         return state
+    }
+
+    /**
+     * Cancels noise at the given level: live where the buds allow it, otherwise in the halfway mode.
+     * @param level 0 lets everything in, 10 cancels most.
+     */
+    fun quietAt(level: Int, mayCreate: Boolean = false): BudsState {
+        val wire = 10 - level.coerceIn(0, 10)
+        if (state.live != null) {
+            if (state.noise != Noise.ANC) setNoise(Noise.ANC)
+            return setLevel(level)
+        }
+        val half = state.ourHalf ?: create(Noise.HALF, mayCreate, wire)
+        writeLevel(half, wire)
+        if (state.noise != Noise.HALF) throw NotConfirmed("asked for halfway, buds report ${state.noise}")
+        return state
+    }
+
+    /** Saves the level in one of the user's modes, picks it again so it counts, and reads it back. */
+    private fun writeLevel(m: Slot, wire: Int) {
+        if (m.level != wire) {
+            s.set(A.MODE_CONFIG, Slot.write(m.size, m.index, m.nameId, m.name, wire, m.spatial, m.wind, m.anc ?: 1))
+            readSlot(m.index)?.let { state = withSlot(it) }
+        }
+        select(m.index)
+        if (!settles(m.index, wire)) {
+            // Still on the old level: leaving the mode and coming back makes the buds load it again.
+            select(state.quiet)
+            select(m.index)
+            settles(m.index, wire)
+        }
+        val now = state.current
+        if (now?.index != m.index || now.level != wire || state.cnc?.let { it.step != wire } == true)
+            throw NotConfirmed("asked for level $wire in mode ${m.index}, buds report mode ${state.mode}, level ${now?.level}, [1.5] ${state.cnc?.step}")
+    }
+
+    /** [1.5] is what the buds really use. It can lag a moment behind the switch. */
+    private fun settles(slot: Int, wire: Int): Boolean {
+        for (i in 1..4) {
+            refreshNoise()
+            if (state.mode == slot && (state.cnc == null || state.cnc?.step == wire)) return true
+            Thread.sleep(150)
+        }
+        return false
     }
 
     private fun switchOff(mayCreate: Boolean) {
@@ -118,23 +175,23 @@ class Buds(private val s: Session) : Closeable {
                 s.set(A.LIVE, now.copy(auto = 0, anc = 0).bytes())
             }
             OffWay.LEVEL_FLAG -> s.set(A.CNC, payload(st.cnc!!.step, 0))
-            OffWay.MODE, OffWay.MODE_UNSURE -> s.start(A.MODE, payload((st.ourOff ?: create(Noise.OFF, mayCreate)).index, 0))
+            OffWay.MODE -> select((st.ourOff ?: create(Noise.OFF, mayCreate)).index)
             OffWay.NONE -> throw BudsException("no ANC switch on these buds")
         }
     }
 
-    private fun create(kind: Noise, allowed: Boolean): Slot {
+    private fun create(kind: Noise, allowed: Boolean, level: Int = 0): Slot {
         val free = state.freeSlot ?: throw NoFreeSlot()
-        if (!allowed) throw NeedsMode(kind, free.index, kind == Noise.OFF && state.offWay == OffWay.MODE_UNSURE)
+        if (!allowed) throw NeedsMode(kind, free.index)
         // Look again right before writing: the slot may have been filled from the Bose app meanwhile.
-        val fresh = s.get(A.MODE_CONFIG, free.index)?.let(Slot::parse) ?: throw BudsException("slot ${free.index} did not answer")
-        if (!fresh.isEmpty) { state = withSlot(fresh); return create(kind, false) }
+        val fresh = readSlot(free.index) ?: throw BudsException("slot ${free.index} did not answer")
+        if (!fresh.isEmpty) { state = withSlot(fresh); return create(kind, false, level) }
         val p = if (kind == Noise.OFF) Slot.write(fresh.size, free.index, 0, Slot.OFF_NAME, level = 0, spatial = 0, wind = 0, anc = 0)
-        else Slot.write(fresh.size, free.index, 0, Slot.HALF_NAME, level = 5, spatial = 0, wind = 0, anc = 1)
+        else Slot.write(fresh.size, free.index, 0, Slot.HALF_NAME, level, spatial = 0, wind = 0, anc = 1)
         s.set(A.MODE_CONFIG, p)
-        val saved = s.get(A.MODE_CONFIG, free.index)?.let(Slot::parse) ?: throw BudsException("slot ${free.index} did not answer")
+        val saved = readSlot(free.index) ?: throw BudsException("slot ${free.index} did not answer")
         state = withSlot(saved)
-        if (if (kind == Noise.OFF) !saved.isOurs else !(saved.isHalf && saved.level == 5)) {
+        if (if (kind == Noise.OFF) !(saved.isOurs && saved.isOff) else !(saved.isHalf && saved.level == level)) {
             // An Off with ANC still on would be a fake one. Clear what was saved.
             if (!saved.isEmpty) runCatching { removeSlot(saved) }
             throw NotConfirmed("the buds did not keep the saved mode")
@@ -146,7 +203,7 @@ class Buds(private val s: Session) : Closeable {
         val cnc = state.cnc
         if (state.offWay == OffWay.LEVEL_FLAG && cnc != null && !cnc.on) s.set(A.CNC, payload(cnc.step, 1))
         if (!state.hasModes) return
-        s.start(A.MODE, payload(slot, 0))
+        select(slot)
         if (state.live != null) {
             // Quiet normally brings ANC back by itself. Make sure.
             val now = s.get(A.LIVE)?.let(Live::parse)
@@ -164,7 +221,7 @@ class Buds(private val s: Session) : Closeable {
     }
 
     fun setMode(slot: Int): BudsState {
-        s.start(A.MODE, payload(slot, 0))
+        select(slot)
         refreshNoise()
         return state
     }
@@ -182,7 +239,7 @@ class Buds(private val s: Session) : Closeable {
 
     private fun removeSlot(slot: Slot) {
         s.start(A.MODE_RESET, payload(slot.index))
-        s.get(A.MODE_CONFIG, slot.index)?.let(Slot::parse)?.let { state = withSlot(it) }
+        readSlot(slot.index)?.let { state = withSlot(it) }
     }
 
     private fun withSlot(slot: Slot) = state.copy(slots = state.slots.map { if (it.index == slot.index) slot else it })
@@ -202,9 +259,8 @@ class Buds(private val s: Session) : Closeable {
         if (live != null) {
             s.set(A.LIVE, live.copy(cnc = wire, auto = 0).bytes())
         } else if (cur != null && cur.editable && !cur.isOff) {
-            s.set(A.MODE_CONFIG, Slot.write(cur.size, cur.index, cur.nameId, cur.name, wire, cur.spatial, cur.wind, cur.anc ?: 1))
-            s.start(A.MODE, payload(cur.index, 0))
-            s.get(A.MODE_CONFIG, cur.index)?.let(Slot::parse)?.let { state = withSlot(it) }
+            writeLevel(cur, wire)
+            return state
         }
         refreshNoise()
         return state
@@ -285,7 +341,7 @@ class Buds(private val s: Session) : Closeable {
         out.appendLine("Off way: ${st.offWay}, now: ${st.noise}, mode ${st.mode}")
         out.appendLine()
         val reads = listOf(
-            A.BLOCKS, A.PRODUCT, A.MODEL_NAME, A.CNC, A.EQ, A.BUTTONS, A.MULTIPOINT, A.SELF_VOICE, A.IN_EAR, A.AUTO_PAUSE,
+            A.BLOCKS, A.PRODUCT, A.MODEL_NAME, A.PROMPTS, A.CNC, A.EQ, A.BUTTONS, A.MULTIPOINT, A.SELF_VOICE, A.IN_EAR, A.AUTO_PAUSE,
             A.AUTO_ANSWER, A.AUTO_AWARE, A.TOUCH, A.BATTERY, A.SPATIAL, A.MODE_CAPS, A.MODE, A.REMEMBER_MODE, A.FAVORITES, A.LIVE,
         )
         for (a in reads) out.appendLine(line(Frame(a, Op.GET), if (a == A.BUTTONS) 350 else 0))

@@ -29,7 +29,9 @@ data class Ui(
     val canLevel: Boolean = false,
     /** The rest of the settings has been read too. */
     val full: Boolean = false,
+    /** Tapped, and not confirmed by the buds yet. */
     val pending: Noise? = null,
+    val pendingMode: Int? = null,
 )
 
 /**
@@ -41,7 +43,7 @@ object Hub {
     interface Listener {
         fun onUi(ui: Ui)
         fun onProblem(p: Problem, detail: String) {}
-        fun onNeedsMode(kind: Noise, slot: Int, unsure: Boolean) {}
+        fun onNeedsMode(kind: Noise, slot: Int) {}
     }
 
     /** Swapped for pretend buds in tests. */
@@ -175,16 +177,22 @@ object Hub {
     }
 
     /** Runs a change on the buds, connecting first when needed, and shows what they report after it. */
-    fun change(pending: Noise? = null, done: (Boolean) -> Unit = {}, block: (Buds) -> Unit) = worker.execute {
+    fun change(pending: Noise? = null, pendingMode: Int? = null, done: (Boolean) -> Unit = {}, block: (Buds) -> Unit) {
+        // Shown at once, also while the buds are still busy with something else.
+        if (ui.status == Status.READY && (pending != null || pendingMode != null)) publish(ui.copy(pending = pending, pendingMode = pendingMode))
+        worker.execute { changeNow(done, block) }
+    }
+
+    private fun changeNow(done: (Boolean) -> Unit, block: (Buds) -> Unit) {
         val b = connectNow()
         var ok = false
         if (b != null) {
-            if (pending != null) publish(ui.copy(pending = pending))
+            b.announce = prefs(context).getBoolean("announce", false)
             try {
                 block(b)
                 ok = true
             } catch (e: NeedsMode) {
-                main.post { listeners.toList().forEach { it.onNeedsMode(e.kind, e.slot, e.unsure) } }
+                main.post { listeners.toList().forEach { it.onNeedsMode(e.kind, e.slot) } }
             } catch (_: NoFreeSlot) {
                 problem(Problem.NO_FREE_SLOT, "")
             } catch (e: NotConfirmed) {
@@ -192,17 +200,24 @@ object Hub {
             } catch (e: Exception) {
                 problem(if (b.isOpen) Problem.REFUSED else Problem.LOST, e.message.orEmpty())
             }
-            if (b.isOpen) publish(ui.copy(buds = b.state, canLevel = b.canSetLevel, pending = null))
+            if (b.isOpen) publish(ui.copy(buds = b.state, canLevel = b.canSetLevel, pending = null, pendingMode = null))
         }
         val result = ok
         main.post { done(result) }
     }
 
     fun setNoise(n: Noise, mayCreate: Boolean = false, done: (Boolean) -> Unit = {}) =
-        change(n, done) { it.setNoise(n, mayCreate) }
+        change(n, done = done) { apply(it, n, mayCreate) }
+
+    /** Halfway goes to the level picked on the main screen. */
+    private fun apply(b: Buds, n: Noise, mayCreate: Boolean = false) {
+        if (n == Noise.HALF) b.quietAt(prefs(context).getInt("halfLevel", 5), mayCreate) else b.setNoise(n, mayCreate)
+    }
+
+    fun setMode(slot: Int) = change(pendingMode = slot) { it.setMode(slot) }
 
     /** Off, or halfway on buds without a real Off. For the tile and the automatic start. */
-    fun setQuietest(done: (Boolean) -> Unit) = change(done = done) { it.setNoise(it.state.quietest ?: throw BudsException("no quiet mode")) }
+    fun setQuietest(done: (Boolean) -> Unit) = change(done = done) { apply(it, it.state.quietest ?: throw BudsException("no quiet mode")) }
 
     /** Whether that is on, as far as the last connection knew. */
     fun isQuietest(c: Context): Boolean = prefs(c).getString("lastNoise", null).let { it != null && it == prefs(c).getString("quietest", "OFF") }

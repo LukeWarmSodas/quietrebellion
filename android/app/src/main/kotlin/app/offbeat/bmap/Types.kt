@@ -6,6 +6,7 @@ object A {
     val FIRMWARE = Addr(0, 5)
     val MODEL_NAME = Addr(0, 15)
     val CNC = Addr(1, 5)
+    val PROMPTS = Addr(1, 3)
     val EQ = Addr(1, 7)
     val BUTTONS = Addr(1, 9)
     val MULTIPOINT = Addr(1, 10)
@@ -29,6 +30,9 @@ object A {
 
 data class Battery(val left: Int?, val right: Int?, val case: Int?, val both: Int?) {
     val any get() = left ?: right ?: case ?: both
+
+    /** The side that is alone, when only one bud reports: 1 right, 2 left. */
+    val onlyOne get() = if (left == null && right != null) 1 else if (right == null && left != null) 2 else null
 
     companion object {
         /** Groups of [level, minutes hi, minutes lo, part]. 1 right, 2 left, 3 case, 0 or 4 overall. */
@@ -86,13 +90,13 @@ data class Slot(
     val auto: Int,
     val spatial: Int,
     val wind: Int,
-    /** null when the record is too short to have the switch. */
+    /** null when the record is too short for it, or the buds have no ANC switch. */
     val anc: Int?,
 ) {
     /** 1st gen buds leave the "in use" flag at 0 even for Quiet, so the name id and name count too. */
     val isEmpty get() = editable && !inUseFlag && nameId == 0 && (name.isEmpty() || name == "None")
     val isOff get() = !isEmpty && anc == 0
-    val isOurs get() = editable && isOff && name == OFF_NAME && nameId == 0
+    val isOurs get() = editable && anc != 1 && name == OFF_NAME && nameId == 0
     /** The halfway mode this app saved. Modes from the Bose app have a name id, this one has none. */
     val isHalf get() = editable && nameId == 0 && name == HALF_NAME
 
@@ -212,8 +216,6 @@ enum class OffWay {
     LIVE,
     /** A saved mode with the ANC byte at 0. */
     MODE,
-    /** Same, but the buds did not clearly say they support it. Worth one try, on request. */
-    MODE_UNSURE,
     /** [1.5] has an on/off flag the user may change. */
     LEVEL_FLAG,
     /** The buds have no switch for it. */
@@ -259,14 +261,8 @@ data class BudsState(
     val offWay: OffWay
         get() = when {
             live != null -> OffWay.LIVE
-            // Shown on real buds to do nothing. A newer firmware gets a fresh chance.
-            model.ignoresOff(firmware) -> OffWay.NONE
-            slots.any { it.size >= 48 } -> when {
-                caps?.hasAncSwitch == true -> OffWay.MODE
-                // A preset that says "ANC on" means the byte is really used.
-                caps == null && slots.any { !it.editable && it.anc == 1 } -> OffWay.MODE
-                else -> OffWay.MODE_UNSURE
-            }
+            // Real 1st gen earbuds have the 48-byte record too, but say no here and drop the byte.
+            slots.any { it.size >= 48 } && caps?.hasAncSwitch == true -> OffWay.MODE
             cnc?.canSwitchOff == true -> OffWay.LEVEL_FLAG
             else -> OffWay.NONE
         }
@@ -275,7 +271,7 @@ data class BudsState(
         get() = when {
             live != null && live.anc == 0 -> Noise.OFF
             live == null && cnc != null && cnc.canSwitchOff && !cnc.on -> Noise.OFF
-            live == null && offWay in setOf(OffWay.MODE, OffWay.MODE_UNSURE) && current?.isOff == true && current?.editable == true -> Noise.OFF
+            live == null && offWay == OffWay.MODE && current?.isOff == true && current?.editable == true -> Noise.OFF
             current?.isHalf == true -> Noise.HALF
             mode == quiet -> Noise.ANC
             mode == aware -> Noise.AMBIENT

@@ -25,7 +25,7 @@ buds which switch they have, and never shows an Off that isn't one:
 
 | Buds | First button | Tested |
 |---|---|---|
-| QC Ultra Earbuds, 1st gen (`0x4072`) | **Halfway**. Real buds on firmware 4.9.32 ignored a mode with its ANC byte at 0 | Halfway is not tried on real buds yet |
+| QC Ultra Earbuds, 1st gen (`0x4072`) | **Halfway**. They say they have no ANC switch in `[31.2]`, and ignore a mode with its ANC byte at 0 | Modes and Halfway work on a real pair with firmware 4.9.32 |
 | QC Ultra Earbuds, 2nd gen (`0x4062`) and headphones, 2nd gen (`0x4082`) | **Off**, the ANC byte in the live settings `[31.10]` | Layout known from bosectl, not tried with this app |
 | NC Headphones 700 (`0x4024`) | **Off**, a flag in `[1.5]` | Not tried with this app |
 | QC Earbuds, QC Earbuds II, QC45, QC Headphones | **Halfway**, they have no ANC switch | Not tried with this app |
@@ -35,8 +35,7 @@ It starts in the middle, and the level slider moves it. The app asks before it s
 it in an empty slot, checks right before writing that the slot is still empty, and never replaces a
 mode you made. **Remove the halfway mode from my buds** undoes it.
 
-If a 1st gen pair ever gets firmware newer than 4.9.32, the app offers a real Off again, once, and
-takes it back when the buds don't keep it.
+If a firmware ever adds the ANC switch, the buds say so in `[31.2]` and the app offers a real Off.
 
 Per-model facts are all in [`Models.kt`](app/src/main/kotlin/app/offbeat/bmap/Models.kt). The
 commands the app may send are listed in `Allowed` in
