@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="sleep" android:enabled="true" android:icon="@drawable/sc_sleep" android:shortcutShortLabel="@string/sleep">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.offbeat" android:targetClass="app.offbeat.DoActivity">
+            <extra android:name="do" android:value="sleep" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="anc" android:enabled="true" android:icon="@drawable/sc_anc" android:shortcutShortLabel="@string/anc">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.offbeat" android:targetClass="app.offbeat.DoActivity">
+            <extra android:name="do" android:value="anc" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ambient" android:enabled="true" android:icon="@drawable/sc_ambient" android:shortcutShortLabel="@string/ambient">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.offbeat" android:targetClass="app.offbeat.DoActivity">
+            <extra android:name="do" android:value="ambient" />
+        </intent>
+    </shortcut>
+</shortcuts>

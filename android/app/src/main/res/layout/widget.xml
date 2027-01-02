@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:gravity="center" android:orientation="horizontal" android:padding="6dp">
+    <TextView android:id="@+id/w_sleep" style="@style/WidgetButton" android:text="@string/sleep" android:drawableTop="@drawable/ic_sleep" />
+    <TextView android:id="@+id/w_quiet" style="@style/WidgetButton" android:text="@string/half" android:drawableTop="@drawable/ic_half" />
+    <TextView android:id="@+id/w_anc" style="@style/WidgetButton" android:text="@string/anc" android:drawableTop="@drawable/ic_anc" />
+    <TextView android:id="@+id/w_ambient" style="@style/WidgetButton" android:text="@string/ambient" android:drawableTop="@drawable/ic_ambient" />
+</LinearLayout>

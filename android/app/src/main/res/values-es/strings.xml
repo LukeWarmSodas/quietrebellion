@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="on">Sí</string>
+    <string name="off_state">No</string>
+
+    <string name="st_permission">Offbeat necesita el permiso de Dispositivos cercanos para hablar con tus audífonos.</string>
+    <string name="st_bt_off">El Bluetooth está apagado.</string>
+    <string name="st_none">No hay audífonos Bose vinculados a este teléfono.</string>
+    <string name="st_not_connected">Sin conexión. Ponte los audífonos y vuelve a intentar.</string>
+    <string name="st_connecting">Conectando…</string>
+    <string name="st_ready">Conectado</string>
+    <string name="st_no_answer">Tus audífonos no respondieron. Cierra la app de Bose, puede estar usando la conexión, y vuelve a intentar.</string>
+    <string name="act_allow">Permitir</string>
+    <string name="act_bt">Ajustes de Bluetooth</string>
+    <string name="act_retry">Reintentar</string>
+    <string name="act_pick">Elegir mis audífonos</string>
+    <string name="your_buds">Tus audífonos</string>
+
+    <string name="left">Izquierdo</string>
+    <string name="right">Derecho</string>
+    <string name="case_">Estuche</string>
+    <string name="battery_a11y">Batería %1$s, %2$s</string>
+
+    <string name="noise">Control de ruido</string>
+    <string name="off">Apagado</string>
+    <string name="anc">ANC</string>
+    <string name="ambient">Ambiente</string>
+    <string name="off_none">Estos audífonos no indican que se pueda apagar el ANC, así que aquí no hay un apagado real.</string>
+    <string name="half">Intermedio</string>
+    <string name="half_why">Tus audífonos ignoran el ANC apagado de verdad, así que Intermedio es un modo entre ANC y Ambiente.</string>
+    <string name="half_tune">No es un apagado real. Mueve el nivel hasta que se sienta lo más parecido.</string>
+    <string name="half_title">¿Agregar un modo intermedio?</string>
+    <string name="half_text">Offbeat guardará en tus audífonos un modo llamado \"Halfway\" en el espacio vacío %1$d, con el nivel a la mitad, y lo activará. Tus modos quedan como están y puedes quitarlo cuando quieras.</string>
+    <string name="remove_half">Quitar el modo intermedio de mis audífonos</string>
+    <string name="tile_half">ANC intermedio</string>
+    <string name="mode_custom">un ajuste personalizado</string>
+    <string name="level">Nivel de cancelación</string>
+
+    <string name="need_title">¿Agregar un modo Off?</string>
+    <string name="need_text">Tus audífonos guardan el ANC dentro de los modos. Offbeat guardará uno llamado \"Off\" en el espacio vacío %1$d y lo activará. Tus modos quedan como están y puedes quitarlo cuando quieras.</string>
+    <string name="need_yes">Agregar</string>
+    <string name="cancel">Cancelar</string>
+
+    <string name="p_no_slot">Los espacios para modos están llenos. Borra uno en la app de Bose para hacer lugar.</string>
+    <string name="p_not_confirmed">Tus audífonos no guardaron ese cambio.</string>
+    <string name="p_refused">Tus audífonos rechazaron ese cambio.</string>
+    <string name="p_lost">Se perdió la conexión con tus audífonos.</string>
+
+    <string name="modes">Modos</string>
+    <string name="modes_sub">Toca para cambiar. Los modos con estrella son los que alcanzas desde los audífonos.</string>
+    <string name="star_on">Con estrella</string>
+    <string name="star_off">Sin estrella</string>
+    <string name="mode_n">Modo %1$d</string>
+
+    <string name="immersive">Audio inmersivo</string>
+    <string name="still">Fijo</string>
+    <string name="motion">Movimiento</string>
+
+    <string name="eq">Ecualizador</string>
+    <string name="bass">Graves</string>
+    <string name="mid">Medios</string>
+    <string name="treble">Agudos</string>
+    <string name="flat">Plano</string>
+
+    <string name="touch">Toque y detección</string>
+    <string name="t_touch">Controles táctiles</string>
+    <string name="t_pause">Pausar al quitarme un audífono</string>
+    <string name="t_answer">Contestar al ponerme un audífono</string>
+    <string name="t_aware">Ambiente con un solo audífono</string>
+    <string name="t_remember">Empezar en el último modo que usé</string>
+    <string name="hold_left">Mantener izquierdo</string>
+    <string name="hold_right">Mantener derecho</string>
+    <string name="hold_any">Atajo</string>
+    <string name="a_assistant">Asistente de voz</string>
+    <string name="a_anc">Cancelación de ruido</string>
+    <string name="a_battery">Nivel de batería</string>
+    <string name="a_play">Reproducir o pausar</string>
+    <string name="a_switch">Cambiar de dispositivo</string>
+    <string name="a_next">Canción siguiente</string>
+    <string name="a_prev">Canción anterior</string>
+    <string name="a_wind">Bloqueo de viento</string>
+    <string name="a_nothing">Nada</string>
+    <string name="a_spotify">Spotify</string>
+    <string name="a_modes">Cambiar de modo</string>
+    <string name="a_immersive">Audio inmersivo</string>
+    <string name="a_other">Acción %1$d</string>
+
+    <string name="calls">Conexión y llamadas</string>
+    <string name="multipoint">Dos dispositivos a la vez</string>
+    <string name="self_voice">Oír mi voz en llamadas</string>
+    <string name="low">Bajo</string>
+    <string name="medium">Medio</string>
+    <string name="high">Alto</string>
+
+    <string name="look">Apariencia</string>
+    <string name="remove_off">Quitar el modo Off de mis audífonos</string>
+    <string name="removed">Quitado</string>
+    <string name="check">Ver qué permiten mis audífonos</string>
+    <string name="check_title">Revisión de audífonos</string>
+    <string name="check_sub">Solo lee de tus audífonos. Sin número de serie, dirección ni nombres de modos que escribiste.</string>
+    <string name="check_running">Preguntando a tus audífonos…</string>
+    <string name="check_failed">No se pudo conectar con tus audífonos.</string>
+    <string name="copy">Copiar</string>
+    <string name="copied">Copiado</string>
+    <string name="share">Compartir</string>
+    <string name="fw">%1$s, firmware %2$s</string>
+    <string name="crash_title">Offbeat se cerró</string>
+    <string name="crash_sub">Copia esto y mándalo para poder arreglarlo. Lleva el modelo de tu teléfono y el error, nada de tus audífonos ni tus cuentas.</string>
+    <string name="crash_again">Abrir Offbeat otra vez</string>
+    <string name="not_bose">App no oficial, no hecha por Bose.</string>
+
+    <string name="tile_label">ANC apagado</string>
+    <string name="tile_busy">Cambiando…</string>
+    <string name="switching">Cambiando…</string>
+    <string name="now_on">Ahora: %1$s</string>
+    <string name="now_on_level">Ahora: %1$s, nivel %2$d</string>
+    <string name="only_right">Solo está conectado tu audífono derecho.</string>
+    <string name="only_left">Solo está conectado tu audífono izquierdo.</string>
+    <string name="announce">Decir el modo al cambiar</string>
+    <string name="sleep">Dormir</string>
+    <string name="sleep_sub">Pone el ANC en tu nivel para dormir, luego baja la música poco a poco y la pausa.</string>
+    <string name="sleep_after">Bajar la música en</string>
+    <string name="minutes">%1$d min</string>
+    <string name="sleep_start">Empezar</string>
+    <string name="sleep_stop">Parar</string>
+    <string name="sleep_more">+15 min</string>
+    <string name="sleep_until">La música se apaga a las %1$s</string>
+    <string name="sleep_night">La música está en pausa, el sonido sigue</string>
+    <string name="sleep_started">Modo dormir activado</string>
+    <string name="sound">Sonido para dormir</string>
+    <string name="sound_none">Ninguno</string>
+    <string name="sound_brown">Marrón</string>
+    <string name="sound_pink">Rosa</string>
+    <string name="sound_rain">Lluvia</string>
+    <string name="sound_volume">Volumen del sonido</string>
+    <string name="sound_night">Dejar el sonido toda la noche</string>
+    <string name="sound_night_sub">Al terminar el tiempo solo se detiene la música.</string>
+    <string name="on_connect">Cuando se conectan</string>
+    <string name="start_none">Dejar como está</string>
+    <string name="extras">Más</string>
+    <string name="low_battery">Avisarme si tienen poca batería</string>
+    <string name="low_sub">Un aviso al llegar a %1$d%% o menos, se revisa cada media hora.</string>
+    <string name="low_title">Tus audífonos están al %1$d%%</string>
+    <string name="others">Dejar que otras apps usen Offbeat</string>
+    <string name="others_sub">Para Tasker y similares. Pueden empezar a dormir y cambiar de modo, nada más.</string>
+    <string name="auto_running">Cambiando tus audífonos</string>
+    <string name="auto_channel">Cambio de modos</string>
+    <string name="sleep_level">Nivel de ANC para dormir</string>
+    <string name="pal">Un perrito muy bueno</string>
+</resources>

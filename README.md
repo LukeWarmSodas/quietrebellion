@@ -96,30 +96,13 @@ See **[csharp/README.md](csharp/README.md)** for build, publish, and tray-app do
 
 ### Android (this fork)
 
-Features: ANC slider (0–10) + Auto-ANC, Spatial audio (Off/Room/Head), Wind Block,
-3-band EQ, Sidetone, Multipoint with device names, Listening mode selection
-(Quiet/Aware/Immersion/Cinema + custom slots), Favorites (long-press ★),
-Auto Play/Pause, Auto Answer, Device Rename, Power Off, Bluetooth Pairing Mode,
-Now Playing, persistent notification with quick controls.  
-Two built-in themes (Fresh & Clean / Monochrome, Light/Dark) + Material You (Android 12+).
+**Offbeat** controls Bose earbuds from the phone. It switches ANC completely off on buds that allow
+it, and adds a halfway mode on those that don't. It has a quick settings tile, modes, equalizer, touch shortcuts and a check screen
+that shows what your buds support.
 
-Build and install via Android Studio or:
+![Offbeat](docs/media/offbeat.png)
 
-```bash
-# Linux / macOS
-cd android
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-```powershell
-# Windows
-cd android
-.\gradlew assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-```
-
-See **[android/README.md](android/README.md)** for details.
+See **[android/README.md](android/README.md)** for supported models, how Off works, and building.
 
 ### Linux / Library Usage
 
@@ -195,7 +178,7 @@ Pre-built files are attached to each [GitHub Release](https://github.com/MadEyez
 | Platform | File | Notes |
 |---|---|---|
 | Windows | `bosectl.exe` | Self-contained — no .NET runtime needed |
-| Android | `app-release.apk` | Enable *Install from unknown sources* in Android settings |
+| Android | see [android/README.md](android/README.md) | |
 
 For Linux use the upstream binaries (see below) or build from source.
 
@@ -303,7 +286,7 @@ Full protocol reference: **[NOTES.md](NOTES.md)**
 ├── python/pybmap/       # Python library + bosectl CLI  (upstream)
 ├── rust/src/            # Rust library + bmapctl CLI     (upstream)
 ├── cpp/src/             # C++ library + bmapctl CLI      (upstream)
-├── android/             # Android app — QC Ultra 2       (this fork)
+├── android/             # Offbeat, Android app for buds  (this fork)
 ├── csharp/BoseCtl/      # Windows tray app + CLI         (this fork)
 ├── docs/                # Architecture guide, device docs
 ├── NOTES.md             # Protocol reverse engineering notes

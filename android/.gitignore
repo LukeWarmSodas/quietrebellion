@@ -7,4 +7,5 @@
 /captures
 .externalNativeBuild
 .cxx
-
+# A photo of your own for the easter egg
+/app/src/main/assets/pal.jpg
